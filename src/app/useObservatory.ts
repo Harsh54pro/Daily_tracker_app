@@ -178,7 +178,8 @@ export function useObservatory() {
 
   async function runSync(): Promise<void> {
     const user = userRef.current
-    if (!user || !owner.current || !readyRef.current) return
+    if (!user || !readyRef.current) return
+    if (!owner.current) { setCloud(c => ({...c, status: 'error', message: 'This app is open in another tab, which does the syncing. Close the other tab and refresh here.'})); return }
     if (syncJob.current) { syncAgain.current = true; return syncJob.current }
     if (!navigator.onLine) { setCloud(c => ({...c, status: 'offline'})); return }
     const job = (async () => {
