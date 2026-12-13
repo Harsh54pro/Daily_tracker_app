@@ -3,12 +3,13 @@ import type {LowProductivityRules} from '../../lib/insights'
 import {useApp} from '../../app/context'
 import {Field, Panel} from '../../components/ui'
 import {BackupAge} from '../../components/BackupAge'
+import {CloudPanel} from './CloudPanel'
 
 function BackupPanel() {
-  const {backup, store, update} = useApp()
+  const {backup, store, update, cloud} = useApp()
   const f = backup.folder
   return <Panel title="Backups & moving between devices" meta={<BackupAge/>}>
-    <p className="subtle">Records live in this browser until cloud sync is connected. To switch between phone and laptop, send a backup from one device and merge it on the other. Merging combines both sides, keeps the most recent edit of each session, and never brings back deleted records, so it is safe to repeat.</p>
+    <p className="subtle">{cloud.status === 'off' || cloud.status === 'signed-out' ? 'Records live in this browser until you turn on cloud sync. ' : 'Cloud sync keeps your devices in step; a backup file is an extra copy you control. '}To switch between phone and laptop, send a backup from one device and merge it on the other. Merging combines both sides, keeps the most recent edit of each session, and never brings back deleted records, so it is safe to repeat.</p>
     <div className="setting-row">
       <div><strong>Back up now</strong><p>Download a complete JSON backup of this device.</p></div>
       <div className="setting-actions">
@@ -48,6 +49,7 @@ export function SettingsPage() {
     if (Number.isFinite(value) && value >= min && value <= max) update(s => ({...s, preferences: {...s.preferences, lowProductivity: {...s.preferences.lowProductivity, [key]: Math.round(value)}}}))
   }
   return <div className="settings-grid">
+    <CloudPanel/>
     <BackupPanel/>
     <Panel title="Your workspace">
       <div className="setting-row">

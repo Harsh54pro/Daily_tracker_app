@@ -19,6 +19,7 @@ import {PlanDialog} from './features/dialogs/PlanDialog'
 import {ReviewPage} from './features/review/ReviewPage'
 import {MiniTimer} from './components/MiniTimer'
 import {backupAgeText} from './components/BackupAge'
+import {syncStatusText} from './features/settings/CloudPanel'
 
 const nav = [{name: 'Today', icon: LayoutDashboard}, {name: 'Focus', icon: Focus}, {name: 'Activities', icon: Leaf}, {name: 'History', icon: History}, {name: 'Analytics', icon: BarChart3}, {name: 'Review', icon: ClipboardCheck}, {name: 'Goals', icon: Target}, {name: 'Projects & tags', icon: FolderKanban}] as const
 
@@ -39,7 +40,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Your'
 
 export default function App() {
   const {app, ui} = useObservatory()
-  const {store, update, ready, online, now, active, page, go, error, setError, setModal, startSession, setDraft, exportData, importData, backup, mini} = app
+  const {store, update, ready, online, now, active, page, go, error, setError, setModal, startSession, setDraft, exportData, importData, backup, mini, cloud} = app
   const p = store.preferences
   if (!ready && !error) return <div className="loading">Opening your observatory…</div>
   const state = active?.events.at(-1)?.state, at = active ? totals(active, now) : null
@@ -59,9 +60,9 @@ export default function App() {
         <div className="nav-label">WORKSPACE</div>
         <nav>{nav.map(n => <button key={n.name} className={page === n.name ? 'selected' : ''} onClick={() => go(n.name)}><n.icon size={19}/>{n.name}{n.name === 'Focus' && active && <i className="live-dot"/>}</button>)}</nav>
         <div className="sidebar-bottom">
-          <button className={`local-note${backup.due ? ' due' : ''}`} onClick={() => go('Settings')}>{backup.due ? <DatabaseBackup size={17}/> : <ShieldCheck size={17}/>}<div>Saved on this device<small>{backupAgeText(backup.lastAt, now)}</small></div></button>
+          <button className={`local-note${backup.due ? ' due' : ''}`} onClick={() => go('Settings')}>{backup.due ? <DatabaseBackup size={17}/> : <ShieldCheck size={17}/>}<div>{cloud.email ? 'Cloud sync on' : 'Saved on this device'}<small>{cloud.email ? syncStatusText(cloud.status, cloud.lastSyncAt, now) : backupAgeText(backup.lastAt, now)}</small></div></button>
           <button className={page === 'Settings' ? 'selected' : ''} onClick={() => go('Settings')}><Settings size={18}/>Settings & data</button>
-          <div className="profile"><span className="avatar">{initials(p.name)}</span><div>{p.name}<small>Personal account · Local</small></div><button className="icon-btn" aria-label="Toggle theme" onClick={toggleTheme}>{p.dark ? <Sun size={18}/> : <Moon size={18}/>}</button></div>
+          <div className="profile"><span className="avatar">{initials(p.name)}</span><div>{p.name}<small>Personal account · {cloud.email ? 'Synced' : 'Local'}</small></div><button className="icon-btn" aria-label="Toggle theme" onClick={toggleTheme}>{p.dark ? <Sun size={18}/> : <Moon size={18}/>}</button></div>
         </div>
       </aside>
       <div className="main-shell">
@@ -85,7 +86,7 @@ export default function App() {
           {active && page !== 'Focus' && <button className="active-banner" onClick={() => go('Focus')}><span className="live-dot"/><strong>{state === 'DISTRACTED' ? 'Distraction recorded' : state === 'SCHEDULED_BREAK' ? 'Scheduled break' : 'Focus session in progress'}</strong><span>{active.subject} · {duration(at?.focus ?? 0)}</span><ArrowRight size={18}/></button>}
           {backup.due && page !== 'Settings' && <div className="backup-banner">
             <DatabaseBackup size={18}/>
-            <span><strong>{backupAgeText(backup.lastAt, now)}</strong><small>Your records exist only in this browser. Keep a copy somewhere else.</small></span>
+            <span><strong>{backupAgeText(backup.lastAt, now)}</strong><small>{cloud.status === 'signed-out' ? 'Your records exist only in this browser. Turn on cloud sync in Settings, or keep a copy somewhere else.' : 'Your records exist only in this browser. Keep a copy somewhere else.'}</small></span>
             {backup.share && <button className="button primary" onClick={() => void backup.share!()}><Share2 size={15}/>Send</button>}
             <button className="button" onClick={backup.now}><ArrowDownToLine size={15}/>Back up</button>
           </div>}

@@ -66,6 +66,7 @@ export interface AppState {
     requestPersist: () => void
   }
   mini: {supported: boolean; open: boolean; toggle: () => void}
+  cloud: CloudState
   subjectColor: (subject: string) => string
 }
 
@@ -78,3 +79,15 @@ export function useApp(): AppState {
 }
 
 export const palette = ['#35735b', '#90a86a', '#c6ac76', '#8d96b5', '#a87969', '#72a6a1']
+
+export type CloudStatus = 'off' | 'signed-out' | 'syncing' | 'synced' | 'offline' | 'error'
+/** Cloud sync state; `off` when the build has no Supabase settings. */
+export interface CloudState {
+  status: CloudStatus
+  email?: string
+  lastSyncAt?: number
+  message?: string
+  sendLink: (email: string) => Promise<void>
+  signOut: () => Promise<void>
+  syncNow: () => void
+}

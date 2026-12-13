@@ -32,6 +32,9 @@ jobs:
         env:
           # Served from https://<user>.github.io/<repository>/
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Public values (Settings → Secrets and variables → Actions → Variables). Without them the app runs local-only.
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

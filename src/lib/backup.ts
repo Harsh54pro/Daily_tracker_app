@@ -15,7 +15,8 @@ export function isBackup(data: unknown): data is Backup {
     && (d.goals === undefined || (Array.isArray(d.goals) && d.goals.every((g: Goal) => typeof g.id === 'string' && isDate(g.start) && isDate(g.end))))
 }
 
-const edited = (s: Session) => Math.max(s.modifiedAt ?? 0, s.lowReason?.at ?? 0, s.events.at(-1)?.at ?? 0)
+/** Most recent edit of a session (epoch ms); 0 for untouched historical rows. */
+export const edited = (s: Session) => Math.max(s.modifiedAt ?? 0, s.lowReason?.at ?? 0, s.events.at(-1)?.at ?? 0)
 
 /** Union of two keyed maps; the entry with the newer `updatedAt` wins. */
 function mergeKeyed<T extends {updatedAt: number}>(a: Record<string, T>, b: Record<string, T> = {}) {

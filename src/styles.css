@@ -104,3 +104,6 @@ kbd{font:600 10px/1 'DM Sans',sans-serif;border:1px solid var(--line);border-bot
 [data-theme=dark] .badge.warn,[data-theme=dark] .insight>span.amber-tint{background:#4a3a22;color:#f0cd98}
 [data-theme=dark] .pattern-note{color:#e4bc83}
 @media(max-width:760px){.backup-banner{flex-wrap:wrap}.backup-banner>span{flex-basis:calc(100% - 40px)}.setting-row{flex-wrap:wrap}.setting-actions{justify-content:flex-start}.plan-row{grid-template-columns:minmax(0,1fr) 72px auto auto}.quick-start>div{grid-template-columns:1fr}}
+
+.sync-form{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.sync-form input{flex:1;min-width:200px}.sync-form+.subtle{margin-top:10px}.sync-sent{display:flex;gap:14px;align-items:center;justify-content:space-between;background:var(--green-pale);border-radius:8px;padding:14px 16px;margin-top:16px}.sync-sent p{font-size:12px}.form-error{color:#b55d48;font-size:11px;margin-top:10px}.badge svg{vertical-align:-2px;margin-right:4px}
+@media(max-width:700px){.sync-form .button{flex:1}}

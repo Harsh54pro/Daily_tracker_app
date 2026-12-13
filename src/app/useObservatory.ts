@@ -4,8 +4,11 @@ import {initial, read, snapshot, write, type Store} from '../lib/db'
 import {needsLowReason} from '../lib/insights'
 import {canShareFiles, saveFile, sessionsCsv, shareFile} from '../lib/exporters'
 import {backupDue, backupJson, deviceLabel, isBackup, mergeBackup} from '../lib/backup'
+import {applyRows, emptySyncState, markSeen, pendingRows, prefsChanged, type SyncState} from '../lib/sync'
+import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, type CloudUser} from '../lib/cloud'
+import {readLocal, writeLocal} from '../lib/db'
 import {chooseFolder, folderStatus, forgetFolder, resumeFolder, writeToFolder, type AutoBackupStatus} from '../lib/autoBackup'
-import {palette, type AppState, type FocusDraft, type ImportData, type Modal, type Page} from './context'
+import {palette, type AppState, type CloudStatus, type FocusDraft, type ImportData, type Modal, type Page} from './context'
 
 const pageFromHash = () => (decodeURIComponent(location.hash.slice(1)) as Page) || 'Today'
 const typingTarget = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
@@ -39,6 +42,12 @@ export function useObservatory() {
   const current = useRef(store); current.current = store
   const writeQueue = useRef(Promise.resolve())
   const owner = useRef(false)
+  const readyRef = useRef(false); readyRef.current = ready
+  const [cloud, setCloud] = useState<{user: CloudUser | null; status: CloudStatus; lastSyncAt?: number; message?: string}>({user: null, status: cloudConfigured ? 'signed-out' : 'off'})
+  const userRef = useRef<CloudUser | null>(null)
+  const syncJob = useRef<Promise<void> | null>(null)
+  const syncAgain = useRef(false)
+  const syncRef = useRef<() => Promise<void>>(async () => {})
 
   useEffect(() => {
     let alive = true
@@ -92,9 +101,11 @@ export function useObservatory() {
   function go(p: Page) { location.hash = encodeURIComponent(p); setPage(p); setMore(false) }
   function notify(v: string) { setToast(v); setTimeout(() => setToast(''), 4000) }
   /** Persist a mutation. `quiet` changes (backup bookkeeping) do not trigger another automatic backup. */
-  function update(fn: (s: Store) => Store, quiet = false) {
-    if (!ready || !owner.current) { setError('Recording unavailable: close any other tracker tab, then refresh.'); return }
-    const value = fn(current.current)
+  function update(fn: (s: Store) => Store, quiet = false, fromSync = false) {
+    if (!readyRef.current || !owner.current) { setError('Recording unavailable: close any other tracker tab, then refresh.'); return }
+    let value = fn(current.current)
+    // Stamp shared preference edits so the newest settings win across devices (not for changes pulled from the cloud).
+    if (!fromSync && prefsChanged(current.current.preferences, value.preferences)) value = {...value, prefsUpdatedAt: Date.now()}
     try { localStorage.setItem('observatory-emergency', JSON.stringify(value)) } catch { setError('Browser storage is full. Export your records and free space before recording.'); return }
     current.current = value
     setStore(value)
@@ -137,7 +148,77 @@ export function useObservatory() {
     return () => clearTimeout(t)
   }, [revision, folder.status])
 
+  // ---- Cloud sync (Supabase). Only the tab that holds the recording lock syncs. ----
+  function setUser(u: CloudUser | null) {
+    const changed = userRef.current?.id !== u?.id
+    userRef.current = u
+    if (!u) { setCloud({user: null, status: cloudConfigured ? 'signed-out' : 'off'}); return }
+    setCloud(c => ({...c, user: u, status: changed ? 'syncing' : c.status}))
+    if (changed) readLocal<SyncState>(`sync:${u.id}`).then(s => setCloud(c => ({...c, lastSyncAt: s?.syncedAt}))).catch(() => {})
+  }
+  useEffect(() => {
+    if (!cloudConfigured) return
+    let alive = true, off = () => {}
+    currentUser().then(u => {
+      if (!alive) return
+      setUser(u)
+      // A sign-in link returns with ?code=…; tidy the address once the session exists.
+      if (location.search.includes('code=') || location.search.includes('error=')) {
+        if (!u) setError('That sign-in link could not be used here. Open it in the same browser where you asked for it, or request a new link in Settings.')
+        history.replaceState(null, '', location.pathname + location.hash)
+      }
+    }).catch(() => {})
+    void onAuthChange(u => { if (alive) setUser(u) }).then(f => { if (alive) off = f; else f() })
+    return () => { alive = false; off() }
+  }, [])
+
+  async function runSync(): Promise<void> {
+    const user = userRef.current
+    if (!user || !owner.current || !readyRef.current) return
+    if (syncJob.current) { syncAgain.current = true; return syncJob.current }
+    if (!navigator.onLine) { setCloud(c => ({...c, status: 'offline'})); return }
+    const job = (async () => {
+      setCloud(c => ({...c, status: 'syncing'}))
+      try {
+        const key = `sync:${user.id}`
+        let state = (await readLocal<SyncState>(key)) ?? emptySyncState()
+        const {rows, last} = await pull(state.pulledAt)
+        if (rows.length && applyRows(current.current, rows).changed) update(s => applyRows(s, rows).store, false, true)
+        state = markSeen({...state, pulledAt: last}, rows)
+        await writeLocal(key, state)
+        const pending = pendingRows(current.current, state)
+        if (pending.length) { await push(user.id, pending); state = markSeen(state, pending) }
+        state = {...state, syncedAt: Date.now()}
+        await writeLocal(key, state)
+        if (userRef.current?.id === user.id) setCloud(c => ({...c, status: 'synced', lastSyncAt: state.syncedAt, message: undefined}))
+      } catch (e) {
+        setCloud(c => ({...c, status: navigator.onLine ? 'error' : 'offline', message: e instanceof Error ? e.message : String(e)}))
+      }
+    })()
+    syncJob.current = job
+    try { await job } finally { syncJob.current = null }
+    if (syncAgain.current) { syncAgain.current = false; void syncRef.current() }
+  }
+  syncRef.current = runSync
+
+  // Sync on sign-in, a few seconds after each change, when the connection returns or the app comes back into view, and every minute.
+  useEffect(() => { if (cloud.user && ready) void syncRef.current() }, [cloud.user?.id, ready])
+  useEffect(() => {
+    if (!revision || !cloud.user) return
+    const t = setTimeout(() => void syncRef.current(), 3000)
+    return () => clearTimeout(t)
+  }, [revision, cloud.user?.id])
+  useEffect(() => {
+    if (!cloud.user) return
+    const run = () => { if (document.visibilityState === 'visible') void syncRef.current() }
+    const id = setInterval(run, 60_000)
+    window.addEventListener('online', run)
+    document.addEventListener('visibilitychange', run)
+    return () => { clearInterval(id); window.removeEventListener('online', run); document.removeEventListener('visibilitychange', run) }
+  }, [cloud.user?.id])
+
   const today = day(now), p = store.preferences, active = store.active
+  const syncedRecently = !!cloud.lastSyncAt && now - cloud.lastSyncAt < p.backupReminderDays * 86400000
   const all = active ? [...store.sessions, active] : store.sessions
   const subjects = Array.from(new Set([...p.subjects, ...store.sessions.filter(s => !s.secondary).map(s => s.subject)])).sort()
   const aims = Array.from(new Set([...p.aims, ...store.sessions.map(s => s.aim).filter(Boolean)]))
@@ -248,7 +329,7 @@ export function useObservatory() {
     draft, setDraft: patch => setDraftState(d => ({...d, ...patch})),
     startSession, changeState, exportData, deleteRecord,
     backup: {
-      lastAt: store.lastBackupAt, due: backupDue(store, now),
+      lastAt: store.lastBackupAt, due: backupDue(store, now) && !syncedRecently,
       now: () => exportData(), share: canShareFiles() ? shareBackup : null, restore: restoreBackup,
       folder: {
         ...folder,
@@ -260,6 +341,12 @@ export function useObservatory() {
       requestPersist: () => { navigator.storage?.persist?.().then(setPersisted).catch(() => setPersisted(false)) },
     },
     mini: {supported: !!documentPiP(), open: !!mini, toggle: () => { void toggleMini() }},
+    cloud: {
+      status: cloud.status, email: cloud.user?.email, lastSyncAt: cloud.lastSyncAt, message: cloud.message,
+      sendLink,
+      signOut: async () => { await signOut(); setUser(null); notify('Signed out. Records stay on this device.') },
+      syncNow: () => { void syncRef.current() },
+    },
     subjectColor: subject => palette[Math.max(0, subjects.indexOf(subject)) % palette.length],
   }
   // Keep the detail dialog in step with edits (e.g. a reason added after opening it).

@@ -31,6 +31,8 @@ export interface Store {
   /** Deleted record IDs with deletion time, so a merged backup never brings them back. */
   tombstones: Record<string, number>
   lastBackupAt?: number
+  /** Last change to synced preferences (epoch ms); everything except the per-device theme. */
+  prefsUpdatedAt?: number
 }
 
 export const initial: Store = {
