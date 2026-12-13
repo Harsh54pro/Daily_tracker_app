@@ -43,7 +43,7 @@ export function CloudPanel() {
           <button className="button primary" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
         </form>
       : <div className="sync-sent">
-          <p><strong>Check your email ({sentTo}).</strong> Open the link <em>on this device, in this browser</em>; it signs this browser in and comes back here. It can take a minute, so check spam too.</p>
+          <p><strong>Check your email ({sentTo}).</strong> Open the link in the browser you use for this app; it signs that browser in. If it opens somewhere else, copy the link and paste it into this browser’s address bar instead. Each link works once. It can take a minute, so check spam too.</p>
           <button className="button" onClick={() => setSentTo('')}>Use another email</button>
         </div>}
     {problem && <p className="form-error" role="alert">{problem}</p>}

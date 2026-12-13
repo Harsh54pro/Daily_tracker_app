@@ -15,12 +15,17 @@ const BATCH = 400
 /** Pull re-reads a few seconds before the last pull, so rows committed out of order are not missed. Merging is idempotent. */
 const OVERLAP_MS = 10_000
 
+/** What an emailed sign-in link brought back in the address (#access_token=… or #error=…), read before the client consumes it. */
+const linkParams = new URLSearchParams(location.hash.slice(1))
+export const arrivedFromLink = linkParams.has('access_token') || linkParams.has('error')
+export const linkError = linkParams.get('error_description')?.replace(/\+/g, ' ') ?? null
+
 let client: Promise<SupabaseClient> | undefined
 /** The client library is loaded only when sync is configured, keeping it out of the offline-only path. */
 export function getClient(): Promise<SupabaseClient> {
   if (!cloudConfigured) return Promise.reject(new Error('Cloud sync is not configured'))
   return client ??= import('@supabase/supabase-js').then(m => m.createClient(url!, anonKey!, {
-    auth: {flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'observatory-auth'},
+    auth: {flowType: 'implicit', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'observatory-auth'},
   }))
 }
 
@@ -44,8 +49,8 @@ export async function onAuthChange(callback: (user: CloudUser | null) => void): 
 }
 
 /**
- * Email a one-time sign-in link. It must be opened in the same browser (PKCE), which then holds the session.
- * The default Supabase email carries only a link; a code needs a custom email template (custom SMTP).
+ * Email a one-time sign-in link. Whichever browser opens it is signed in, so a link that opened in the wrong browser
+ * can be copied into the right one. The default Supabase email carries only a link; a code needs custom SMTP.
  */
 export async function sendLink(email: string) {
   const c = await getClient()

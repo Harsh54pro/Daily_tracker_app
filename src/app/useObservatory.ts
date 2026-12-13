@@ -5,12 +5,13 @@ import {needsLowReason} from '../lib/insights'
 import {canShareFiles, saveFile, sessionsCsv, shareFile} from '../lib/exporters'
 import {backupDue, backupJson, deviceLabel, isBackup, mergeBackup} from '../lib/backup'
 import {applyRows, emptySyncState, markSeen, pendingRows, prefsChanged, type SyncState} from '../lib/sync'
-import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, type CloudUser} from '../lib/cloud'
+import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, arrivedFromLink, linkError, type CloudUser} from '../lib/cloud'
 import {readLocal, writeLocal} from '../lib/db'
 import {chooseFolder, folderStatus, forgetFolder, resumeFolder, writeToFolder, type AutoBackupStatus} from '../lib/autoBackup'
 import {palette, type AppState, type CloudStatus, type FocusDraft, type ImportData, type Modal, type Page} from './context'
 
-const pageFromHash = () => (decodeURIComponent(location.hash.slice(1)) as Page) || 'Today'
+/** Hash routing; a sign-in link's #access_token=… or #error=… lands on Settings. */
+const pageFromHash = (): Page => { const h = decodeURIComponent(location.hash.slice(1)); return h.includes('=') ? 'Settings' : (h as Page) || 'Today' }
 const typingTarget = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 interface DocumentPiP { requestWindow: (o: {width: number; height: number}) => Promise<Window> }
 const documentPiP = () => (window as unknown as {documentPictureInPicture?: DocumentPiP}).documentPictureInPicture
@@ -162,10 +163,13 @@ export function useObservatory() {
     currentUser().then(u => {
       if (!alive) return
       setUser(u)
-      // A sign-in link returns with ?code=…; tidy the address once the session exists.
-      if (location.search.includes('code=') || location.search.includes('error=')) {
-        if (!u) setError('That sign-in link could not be used here. Open it in the same browser where you asked for it, or request a new link in Settings.')
-        history.replaceState(null, '', location.pathname + location.hash)
+      if (arrivedFromLink) {
+        if (u) notify('Signed in. Syncing your records…')
+        else setError(linkError && /expired|invalid/i.test(linkError)
+          ? 'That sign-in link has expired or was already used. Each link works once: request a new one in Settings → Cloud sync.'
+          : `Sign-in failed${linkError ? `: ${linkError}` : ''}. Request a new link in Settings → Cloud sync.`)
+        history.replaceState(null, '', location.pathname + '#Settings')
+        setPage('Settings')
       }
     }).catch(() => {})
     void onAuthChange(u => { if (alive) setUser(u) }).then(f => { if (alive) off = f; else f() })
