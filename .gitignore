@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.xlsx
+private/
+playwright-report/
+test-results/
+
+.npm-cache/
+.local-dependencies/

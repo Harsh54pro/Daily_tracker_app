@@ -1,0 +1,30 @@
+import {describe,it,expect} from 'vitest'
+import {daily,day,recover,requiredDays,segments,totals,transition,week,type Session} from '../src/lib/engine'
+const base=Date.parse('2026-12-13T10:00:00+05:30')
+const session=(pomodoro=false):Session=>({id:'synthetic',date:'2026-12-13',subject:'Test',project:'',aim:'',method:'Test',tags:[],notes:'',source:'timer',events:[{at:base,state:'FOCUSING',type:'SESSION_STARTED'}],cycle:1,...(pomodoro?{config:{focus:1500,rest:300,cycles:4}}:{})})
+describe('authoritative timer events',()=>{
+ it('calculates the prompt example without penalizing planned breaks',()=>{let s=session();for(const [minute,state] of [[25,'DISTRACTED'],[32,'FOCUSING'],[57,'SCHEDULED_BREAK'],[62,'FOCUSING'],[82,'DISTRACTED'],[90,'FOCUSING'],[105,'COMPLETED']] as const)s=transition(s,state,base+minute*60000);const t=totals(s);expect(t).toEqual({gross:6300,focus:5100,distraction:900,breaks:300});expect(t.focus!/(t.focus!+t.distraction!)).toBe(.85);expect(t.focus!/t.gross).toBeCloseTo(.8095238);expect(segments(s).filter(s=>s.state==='DISTRACTED')).toHaveLength(2)})
+ it('freezes a Pomodoro countdown during distraction',()=>{let s=session(true);s=transition(s,'DISTRACTED',base+10*60000);s=transition(s,'FOCUSING',base+17*60000);expect(recover(s,base+31*60000).events.at(-1)?.state).toBe('FOCUSING');const r=recover(s,base+32*60000);expect(r.events.at(-1)).toMatchObject({state:'SCHEDULED_BREAK',at:base+32*60000});expect(totals(r,base+32*60000).distraction).toBe(420)})
+ it('recovers all boundaries after browser suspension',()=>{const s=recover(session(true),base+200*60000);expect(s.events.at(-1)?.state).toBe('COMPLETED');expect(totals(s)).toEqual({focus:6000,distraction:0,breaks:900,gross:6900});expect(s.cycle).toBe(4)})
+ it('restores active events identically after serialization',()=>{const s=transition(session(),'DISTRACTED',base+60000);expect(totals(JSON.parse(JSON.stringify(s)),base+180000)).toEqual({focus:60,distraction:120,breaks:0,gross:180})})
+ it('does not mutate completed records',()=>{const s=transition(session(),'COMPLETED',base+60000);expect(transition(s,'FOCUSING',base+120000)).toBe(s)})
+ it('does not allow backwards timestamps',()=>{expect(()=>transition(session(),'DISTRACTED',base-1)).toThrow('Clock moved backwards')})
+ it('records a break extension separately as distraction',()=>{let s=transition(session(),'SCHEDULED_BREAK',base+25*60000);s=transition(s,'DISTRACTED',base+30*60000,'BREAK_EXTENDED');s=transition(s,'COMPLETED',base+35*60000);expect(totals(s)).toEqual({focus:1500,breaks:300,distraction:300,gross:2100})})
+ it('finishes early without adding future time',()=>{const s=transition(session(true),'COMPLETED',base+60000);expect(totals(recover(s,base+900000)).focus).toBe(60)})
+ it('supports an arbitrary number of pauses',()=>{let s=session();for(let i=1;i<20;i++)s=transition(s,i%2?'DISTRACTED':'FOCUSING',base+i*1000);s=transition(s,'COMPLETED',base+20000);expect(totals(s)).toEqual({focus:10,distraction:10,breaks:0,gross:20})})
+})
+describe('calendar analytics',()=>{
+ it('splits timed sessions at Kolkata midnight',()=>{const start=Date.parse('2026-12-13T23:50:00+05:30');const s={...session(),events:[{at:start,state:'FOCUSING' as const,type:'SESSION_STARTED'},{at:start+1200000,state:'COMPLETED' as const,type:'SESSION_COMPLETED'}]};expect(daily([s],'2026-12-13').focus).toBe(600);expect(daily([s],'2026-12-14').focus).toBe(600)})
+ it('preserves unknown historical productivity',()=>{const s={...session(),source:'historical' as const,gross:3600,focus:null,distraction:null,events:[]};expect(daily([s],s.date)).toMatchObject({gross:3600,focus:0,knownGross:0,productivity:null})})
+ it('uses duration-weighted productivity',()=>{const s={...session(),source:'manual' as const,gross:3600,focus:1800,distraction:1800,events:[]};const t={...s,id:'second',gross:600,focus:600,distraction:0};expect(daily([s,t],s.date).productivity).toBeCloseTo(2400/4200)})
+ it('keeps secondary productivity separate',()=>{const s={...session(),source:'manual' as const,secondary:true,gross:3600,focus:null,events:[]};expect(daily([s],s.date)).toMatchObject({gross:0,focus:0,secondary:3600})})
+ it('includes zero-study calendar days in moving averages',()=>{const s=transition(session(),'COMPLETED',base+3600000);const total=['2026-12-13','2026-12-14','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19'].reduce((a,date)=>a+daily([s],date).focus,0);expect(total/7).toBeCloseTo(3600/7)})
+ it('uses Monday week boundaries',()=>{expect(week('2026-12-13')).toBe('2026-12-07');expect(week('2026-12-14')).toBe('2026-12-14')})
+ it('formats dates in the configured timezone',()=>{expect(day(Date.parse('2026-12-13T19:00:00Z'))).toBe('2026-12-14')})
+})
+describe('long-term average simulator',()=>{
+ it('solves the accumulated deficit',()=>expect(requiredDays(200,100,5,7)).toBe(150))
+ it('handles reached targets',()=>expect(requiredDays(600,100,5,7)).toBe(0))
+ it('handles unreachable paces',()=>{expect(requiredDays(200,100,5,5)).toBe(Infinity);expect(requiredDays(200,100,5,4)).toBe(Infinity)})
+ it('rejects invalid or missing historical periods',()=>{expect(requiredDays(0,0,5,7)).toBe(null);expect(requiredDays(200,100,0,7)).toBe(null)})
+})

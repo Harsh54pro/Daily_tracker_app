@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "observatory-dev",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--no-install",
+        "vite",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5173,
+      "url": "http://127.0.0.1:5173"
+    },
+    {
+      "name": "observatory-pages-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--no-install",
+        "vite",
+        "preview",
+        "--base",
+        "/Daily_tracker_app/",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "4173",
+        "--strictPort"
+      ],
+      "port": 4173,
+      "url": "http://127.0.0.1:4173"
+    }
+  ]
+}

@@ -1,0 +1,1315 @@
+# Personal Study and Productivity Observatory
+
+## 1. Role and objective
+
+Act as a senior full-stack software engineer, UI/UX designer, database architect, and data analytics engineer.
+
+Your task is to design, implement, test, and deploy a production-quality, mobile-first personal study and productivity tracking web application.
+
+The application will replace my existing Excel-based study tracker. I have provided the original workbook, `study tracker.xlsx`, which contains historical study sessions, secondary productivity records, pivot tables, formulas, and analytical visualizations.
+
+Do not merely reproduce the Excel spreadsheet as a web interface. Build a substantially better application that makes daily recording effortless while providing sophisticated historical and statistical analysis.
+
+The application is intended primarily for my personal use.
+
+### Core principles
+
+- Extremely fast and convenient mobile interaction.
+- Accurate measurement of focus, distractions, and scheduled breaks.
+- Preservation of historical study data.
+- Flexible classification through subjects, projects, aims, and tags.
+- Meaningful statistical analysis rather than superficial visualizations.
+- Cross-device synchronization.
+- Private and secure personal data.
+- Clean, maintainable, modular architecture.
+- Minimal unnecessary gamification.
+- Every visible feature must work.
+
+## 2. Initial discovery and workbook analysis
+
+Before implementing anything:
+
+1. Inspect the existing repository, if available.
+2. Read the entire Excel workbook programmatically.
+3. Understand every sheet, column, formula, category, pivot table, and existing visualization.
+4. Identify inconsistencies, missing values, duplicate categories, invalid dates, and historical data quality problems.
+5. Understand how existing monthly and yearly statistics are calculated.
+6. Create `DATA_DICTIONARY.md` explaining the original workbook and proposed database mapping.
+7. Create `IMPLEMENTATION_PLAN.md` documenting the architecture and development phases.
+
+Treat the original workbook as the source of truth for historical records.
+
+Do not silently discard, overwrite, or modify historical records. Preserve original values alongside normalized values wherever appropriate.
+
+Do not commit the original workbook or its private contents to a public repository.
+
+## 3. Technology stack
+
+Use the following preferred architecture unless there is a compelling, documented technical reason to change it.
+
+### Frontend
+
+- React
+- TypeScript with strict type checking
+- Vite
+- Tailwind CSS
+- shadcn/ui or accessible equivalent components
+- Apache ECharts for analytical visualizations
+- Lucide icons
+- React Router or an appropriate GitHub Pages-compatible routing mechanism
+
+### Backend
+
+- Supabase
+- PostgreSQL
+- Supabase Authentication
+- Row Level Security
+- PostgreSQL migrations
+- Database views or functions where useful for analytics
+
+### Client-side persistence
+
+- IndexedDB
+- Dexie.js or equivalent
+- Persistent active-session recovery
+- Offline activity recording
+- Synchronization queue with idempotent operations
+
+### Deployment
+
+- GitHub repository
+- GitHub Pages
+- GitHub Actions for automated testing, building, and deployment
+- Progressive Web App functionality
+- Mobile home-screen installation
+- HTTPS
+
+Avoid unnecessary infrastructure, microservices, or a separately hosted backend unless required.
+
+Do not expose Supabase service-role keys, database passwords, authentication secrets, or personal study data in the repository or frontend bundle.
+
+## 4. Application structure
+
+The application should contain the following major sections:
+
+1. Today
+2. Focus
+3. Secondary Activities
+4. History
+5. Analytics
+6. Goals
+7. Projects and Tags
+8. Settings
+
+Use a bottom navigation bar on mobile and a collapsible sidebar on desktop.
+
+On mobile, prioritize Today, Focus, Analytics, History, and Goals. Less frequently used screens can be accessible through a More menu.
+
+## 5. Today dashboard
+
+The Today page should be the default landing page.
+
+Display:
+
+- Current date and time.
+- Gross study time today.
+- Actual focused study time today.
+- Distraction time today.
+- Scheduled break time today.
+- Productivity percentage.
+- Secondary productivity time.
+- Daily goal completion.
+- Weekly goal completion.
+- Current study streak.
+- Seven-day moving average.
+- Comparison with historical performance.
+- Today's completed study sessions.
+- Today's secondary activities.
+- Relevant warnings and actionable insights.
+
+Include prominent quick actions:
+
+- Start Focus Session
+- Start Pomodoro
+- Log Study Manually
+- Log Secondary Activity
+- Set Today's Goal
+
+If a session is already running, display its current state and elapsed time prominently and allow the user to return to it immediately.
+
+The dashboard should remain useful even when no activity has been recorded today.
+
+## 6. Focus timer — highest-priority feature
+
+The interactive timer is the most important component of the application.
+
+Do not implement it as a simplistic linear stopwatch that only records a start time and an end time.
+
+Implement an event-based finite state machine that records every meaningful transition throughout a study session.
+
+### 6.1 Timer states
+
+Support the following states:
+
+| State | Description |
+|---|---|
+| IDLE | No active session |
+| FOCUSING | User is actively studying |
+| DISTRACTED | User has manually paused or become distracted |
+| SCHEDULED_BREAK | Planned break between study intervals |
+| COMPLETED | Session has ended |
+| CANCELLED | Session was cancelled |
+
+A scheduled break must never automatically be classified as a distraction.
+
+A manual pause during a focus period must enter the DISTRACTED state.
+
+Resuming must return the session to the appropriate focus state.
+
+If a scheduled break is manually extended, record the extension separately as an unscheduled break or distraction, according to configurable rules.
+
+### 6.2 Timer events
+
+Record timestamped events, including:
+
+- SESSION_STARTED
+- FOCUS_STARTED
+- FOCUS_PAUSED
+- FOCUS_RESUMED
+- DISTRACTION_STARTED
+- DISTRACTION_ENDED
+- DISTRACTION_REASON_UPDATED
+- BREAK_STARTED
+- BREAK_ENDED
+- BREAK_SKIPPED
+- BREAK_EXTENDED
+- SESSION_COMPLETED
+- SESSION_CANCELLED
+
+Use events or derived timestamped segments as the authoritative source for session duration.
+
+Do not rely exclusively on incrementing a JavaScript timer every second.
+
+### 6.3 Open-ended focus mode
+
+Allow the user to:
+
+- Select a subject, project, aim, method, and tags.
+- Start studying immediately.
+- Pause whenever distracted.
+- Resume when focused again.
+- Pause and resume an unlimited number of times.
+- Optionally record the reason for each distraction.
+- Add notes during the session.
+- Finish at any time.
+
+The Pause button should instantly record the distraction without requiring a form.
+
+After pausing, optionally display quick distraction reasons such as:
+
+- Phone
+- Social media
+- YouTube
+- Unrelated browsing
+- Conversation
+- Overthinking
+- Fatigue
+- Food
+- Environmental interruption
+- Other
+
+Recording the distraction reason must remain optional so that it does not create unnecessary friction.
+
+### 6.4 Example session
+
+Suppose a session follows this timeline:
+
+| Start | End | State | Duration |
+|---|---|---|---:|
+| 10:00 | 10:25 | Focus | 25 min |
+| 10:25 | 10:32 | Distraction | 7 min |
+| 10:32 | 10:57 | Focus | 25 min |
+| 10:57 | 11:02 | Scheduled break | 5 min |
+| 11:02 | 11:22 | Focus | 20 min |
+| 11:22 | 11:30 | Distraction | 8 min |
+| 11:30 | 11:45 | Focus | 15 min |
+
+The application should calculate:
+
+- Wall-clock duration: 105 minutes.
+- Focus duration: 85 minutes.
+- Distraction duration: 15 minutes.
+- Scheduled breaks: 5 minutes.
+- Unscheduled distraction episodes: 2.
+- Average distraction duration: 7.5 minutes.
+- Longest uninterrupted focus interval: 25 minutes.
+
+Define focus productivity as:
+
+`Focus duration / (Focus duration + Distraction duration)`
+
+In this example, focus productivity is 85%.
+
+Also calculate overall session utilization:
+
+`Focus duration / Wall-clock duration`
+
+In this example, overall utilization is approximately 80.95%.
+
+Scheduled breaks must not unfairly reduce the primary focus productivity metric.
+
+Display these metrics separately and clearly document their definitions.
+
+### 6.5 Pomodoro mode
+
+Support configurable Pomodoro sessions.
+
+Default presets:
+
+- 25 minutes focus / 5 minutes break.
+- 50 minutes focus / 10 minutes break.
+- 90 minutes focus / 15 minutes break.
+- Fully customizable intervals.
+
+Additional settings:
+
+- Number of cycles.
+- Long-break duration.
+- Long break after a specified number of cycles.
+- Automatically start next focus interval.
+- Automatically start scheduled breaks.
+- Sound and vibration preferences where supported.
+- Skip break.
+- Extend break.
+- Finish session early.
+
+Manual distractions during a Pomodoro focus interval must be recorded independently of scheduled breaks.
+
+By default, when the user manually pauses, freeze the remaining Pomodoro focus countdown while the distraction timer continues running. Resume the original countdown when the user resumes studying.
+
+For example:
+
+A 25-minute Pomodoro with a 7-minute distraction should require 32 wall-clock minutes before the scheduled break begins.
+
+Provide an optional alternative mode in which the Pomodoro countdown continues during distractions, but maintain accurate distraction recording.
+
+### 6.6 Custom study methods
+
+Allow users to create reusable timer presets for different study methods, including existing methods found in the Excel tracker.
+
+A preset can specify:
+
+- Name.
+- Focus duration.
+- Break duration.
+- Number of cycles.
+- Open-ended or countdown behavior.
+- Long-break rules.
+- Manual pause behavior.
+- Color and icon.
+
+Do not invent the meaning of historical study methods without checking the workbook or asking for clarification when genuinely necessary.
+
+### 6.7 Timer interface
+
+The active timer screen should display:
+
+- Large, readable interactive timer.
+- Current session state.
+- Current focus interval.
+- Total focused time.
+- Total distraction time.
+- Scheduled break duration.
+- Current subject and project.
+- Current Pomodoro cycle, if applicable.
+- Pause/Resume button.
+- Finish button.
+- Optional notes.
+- Live session timeline.
+
+Use distinct, accessible colors:
+
+- Green or teal for focus.
+- Amber or orange for distraction.
+- Blue for scheduled breaks.
+- Neutral gray for idle states.
+
+Do not rely exclusively on color to communicate state.
+
+The session timeline should visually display focus, distraction, and break intervals proportionally to their durations.
+
+Allow the user to tap any completed segment to inspect its timestamps, duration, and distraction reason.
+
+### 6.8 Timer reliability
+
+The timer must remain accurate when:
+
+- The phone screen is locked.
+- The browser tab is backgrounded.
+- The user switches applications.
+- The browser is refreshed.
+- The internet connection disappears.
+- The application is closed and reopened.
+- The session crosses midnight.
+- The user opens the application on another device.
+
+Persist the active state, transition timestamps, session ID, and synchronization status immediately after every state transition.
+
+Calculate elapsed time from persisted timestamps.
+
+Handle browser throttling and suspended execution gracefully.
+
+Do not claim that browser notifications or alarms are guaranteed to execute at exact times while a mobile browser is suspended.
+
+Recover overdue scheduled transitions according to explicitly documented rules.
+
+Prevent overlapping active focus sessions across devices. If conflicts occur, provide a safe recovery and reconciliation mechanism.
+
+## 7. Subjects, projects, aims, and tags
+
+Classification is a core component of the application, not an optional feature.
+
+Keep the following concepts distinct.
+
+| Classification | Purpose | Example |
+|---|---|---|
+| Subject | Academic or technical domain | Mathematics |
+| Project | Specific undertaking | Build a Mini vLLM |
+| Aim | Broader motivation or outcome | AI Engineering |
+| Method | How the study was conducted | Pomodoro |
+| Tags | Flexible additional descriptors | Implementation, CUDA |
+
+A study session can have:
+
+- One primary subject.
+- An optional project.
+- An optional primary aim.
+- A study method.
+- Multiple tags.
+- Optional notes.
+- Multiple distraction events.
+
+Allow projects to belong to broader aims and support projects spanning multiple subjects.
+
+Example:
+
+Subject: Computer Science  
+Project: Build a Mini vLLM  
+Aim: AI Engineering  
+Method: Deep Work  
+Tags: Python, CUDA, Inference, KV Cache
+
+Another example:
+
+Subject: Economics  
+Project: Master's Thesis  
+Aim: Academic Research  
+Method: Open-ended Focus  
+Tags: Econometrics, Cement Industry, Literature Review
+
+### Management features
+
+- Create, edit, archive, merge, and search categories.
+- Recently used categories.
+- Frequently used combinations.
+- Reusable session templates.
+- Subject and project colors.
+- Project descriptions.
+- Project deadlines.
+- Estimated required study hours.
+- Project-specific goals.
+- Progress tracking.
+- Hierarchical aims where appropriate.
+
+Archiving or deleting a category must not destroy historical study records.
+
+Provide an explicit category-merging workflow for duplicate historical labels.
+
+## 8. Secondary productivity
+
+Secondary productivity must be tracked separately from primary study.
+
+Support categories such as:
+
+- Gym
+- Exercise
+- Book reading
+- Research paper reading
+- Online tutorials
+- General knowledge
+- Meditation
+- Language learning
+- News and articles
+- Other user-defined activities
+
+Allow users to create their own secondary activity categories.
+
+Each activity should support:
+
+- Date.
+- Start and end time.
+- Duration.
+- Category.
+- Activity name.
+- Optional tags.
+- Optional project or aim.
+- Notes.
+- Optional category-specific metrics.
+
+Examples of category-specific metrics:
+
+- Reading: book name, pages read, chapters completed.
+- Gym: workout type, exercises, sets and repetitions.
+- Online tutorial: course name and modules completed.
+- Research reading: paper title, link, and completion status.
+
+Do not force all activity types to use the same unnecessary fields.
+
+Support both timer-based and manual logging.
+
+Allow secondary activities to have independent daily and weekly goals.
+
+Prevent accidental double-counting when primary study and secondary activities overlap. Flag overlaps and make their treatment explicit in combined productivity metrics.
+
+## 9. Goals and target-setting system
+
+Provide a dedicated goal management engine.
+
+Support:
+
+- Daily goals.
+- Weekly goals.
+- Monthly goals.
+- Subject-specific goals.
+- Project-specific goals.
+- Aim-specific goals.
+- Secondary activity goals.
+- Long-term cumulative hour targets.
+- Target daily averages.
+- Consistency goals.
+
+Allow goals to be measured using:
+
+- Focus hours.
+- Gross study hours.
+- Number of sessions.
+- Number of active days.
+- Completed activity units, such as pages read.
+
+Examples:
+
+- Study for 5 focused hours today.
+- Study for 35 focused hours this week.
+- Spend 12 hours on mathematics this week.
+- Spend 15 hours on AI engineering this week.
+- Read 100 pages this week.
+- Exercise for 4 hours this week.
+- Complete 100 focused hours on a particular project.
+
+### Goal tracking
+
+For each goal, display:
+
+- Target.
+- Current achievement.
+- Remaining requirement.
+- Percentage completed.
+- Remaining time.
+- Required average pace.
+- Expected completion at current pace.
+- Historical completion status.
+
+Allow the user to adjust goals without destroying historical target records.
+
+Goals should have explicit start and end dates.
+
+Use configurable week boundaries, with Monday as the default first day.
+
+## 10. Intelligent warnings and performance indicators
+
+Build a rule-based insight engine.
+
+Warnings should be based on measurable data rather than generic motivational messages.
+
+### Daily pace warning
+
+If the user has a target of 5 hours and has completed 2 hours, display the remaining 3 hours and whether the target appears achievable within the user's configured available study window.
+
+Do not assume that the user studies continuously throughout the day.
+
+### Weekly pace warning
+
+Calculate expected cumulative progress:
+
+`Expected progress = Weekly target × Fraction of goal period elapsed`
+
+Calculate:
+
+`Pace deficit = Expected progress - Actual progress`
+
+Also support non-uniform daily study plans.
+
+Example:
+
+Your weekly goal is 35 hours. You have completed 16 hours, but your planned progress by this point was 20 hours. You are 4 hours behind schedule.
+
+### Required future pace
+
+Calculate:
+
+`Required daily pace = Remaining target / Remaining available study days`
+
+Handle completed goals, expired goals, and zero remaining days correctly.
+
+### Trend deterioration
+
+Generate insights when relevant:
+
+- Seven-day moving average has declined relative to the previous seven-day period.
+- Recent distraction rate has increased.
+- Focus session lengths have declined.
+- Important projects are receiving less time than planned.
+- Secondary activity goals are being neglected.
+- Weekly study targets have been repeatedly missed.
+
+Use configurable thresholds and minimum sample sizes.
+
+Do not present insufficient-data comparisons as meaningful trends.
+
+Warnings should have severity levels:
+
+- Informational.
+- Attention required.
+- Significantly behind target.
+
+Avoid excessive notifications and repetitive warnings.
+
+## 11. Analytics dashboard
+
+The analytics section should be considerably more powerful than the existing Excel pivot table.
+
+All charts should support meaningful date filtering and relevant categorical filters.
+
+### Global filters
+
+- Date range.
+- Subject.
+- Project.
+- Aim.
+- Study method.
+- Tags.
+- Activity type.
+- Primary versus secondary productivity.
+- Focus duration versus gross duration.
+
+Include predefined date ranges:
+
+- Today.
+- Last 7 days.
+- Last 30 days.
+- This week.
+- This month.
+- This year.
+- All time.
+- Custom range.
+
+Allow multiple filters to be combined.
+
+### 11.1 Overview metrics
+
+Display:
+
+- Total gross study hours.
+- Total focused hours.
+- Total distraction hours.
+- Total scheduled break hours.
+- Secondary productivity hours.
+- Overall focus productivity.
+- Average daily study time.
+- Average active-day study time.
+- Average session duration.
+- Average uninterrupted focus interval.
+- Longest focus interval.
+- Total completed sessions.
+- Active days.
+- Current and longest streaks.
+- Goal completion rates.
+
+Aggregate productivity using duration-weighted calculations rather than taking an unweighted average of session-level percentages.
+
+If productivity is unknown for historical records, do not silently assume 100% productivity. Display known-data coverage.
+
+### 11.2 Time-series analysis
+
+Create interactive charts for:
+
+- Daily study duration.
+- Weekly study duration.
+- Monthly study duration.
+- Annual study duration.
+- Daily effective focus time.
+- Secondary productivity over time.
+- Cumulative study hours.
+- Seven-day moving average.
+- Fourteen-day moving average.
+- Thirty-day moving average.
+- Actual versus planned study time.
+
+Include zero-study days in calendar-based averages.
+
+Clearly distinguish calendar-day averages from active-day averages.
+
+Support custom moving-average windows.
+
+For a seven-day moving average:
+
+`MA7(t) = Sum of study duration over the last 7 calendar days / 7`
+
+Use a documented policy for dates before the first available historical record.
+
+### 11.3 Calendar heatmap
+
+Implement a GitHub-style calendar contribution heatmap.
+
+Support:
+
+- Focus hours.
+- Gross study hours.
+- Secondary productivity hours.
+- Productivity percentage.
+- Daily goal completion.
+
+Tapping a date must reveal that day's sessions, activities, and statistics.
+
+Provide year and month navigation.
+
+Use accessible color scales and legends.
+
+### 11.4 Subject, project, and aim analysis
+
+Create:
+
+- Ranked horizontal bar charts.
+- Subject allocation charts.
+- Project-wise study hour trends.
+- Aim-wise study hour trends.
+- Stacked time-series charts.
+- Actual versus planned allocation charts.
+- Hierarchical drill-downs where useful.
+
+Allow the user to understand both total study time and where that time is being invested.
+
+### 11.5 Focus and distraction analysis
+
+This is a particularly important analytical module.
+
+Calculate and visualize:
+
+- Distraction frequency per hour of focus.
+- Average distraction duration.
+- Total distraction time.
+- Distraction reason distribution.
+- Longest uninterrupted focus interval.
+- Focus interval length distribution.
+- Productivity by hour of day.
+- Productivity by weekday.
+- Productivity by subject.
+- Productivity by project.
+- Productivity by study method.
+- Productivity by session duration.
+- Pomodoro completion rate.
+- Scheduled versus unscheduled break time.
+
+Include session-level timeline visualizations.
+
+Provide a time-of-day versus day-of-week heatmap for focused minutes and distraction rates.
+
+For metrics based on timed events, distinguish modern event-based sessions from historical sessions that do not contain event-level data.
+
+Never fabricate historical distraction episodes or focus segments.
+
+### 11.6 Advanced statistical insights
+
+After implementing the core application, add a statistical analysis module.
+
+Potential analyses:
+
+- Mean, median, variance, and standard deviation of daily study time.
+- Quantiles and distribution of session lengths.
+- Consistency and volatility of study hours.
+- Correlations between focus duration and productivity.
+- Differences in productivity across study methods.
+- Time-of-day productivity patterns.
+- Relationship between secondary productivity and study performance.
+- Goal adherence over time.
+
+Where appropriate, show:
+
+- Sample sizes.
+- Confidence intervals.
+- Effect sizes.
+- Data coverage.
+- Important limitations.
+
+Do not describe observational associations as causal effects.
+
+Advanced statistical analysis must not come at the expense of core timer reliability.
+
+## 12. Long-term average goal simulator
+
+Preserve and improve the existing Excel functionality that calculates how many future study days are required to increase the historical daily average to a desired target.
+
+Let:
+
+- H = accumulated study hours.
+- D = elapsed historical calendar days.
+- T = desired daily average.
+- h = planned future daily study hours.
+
+For a target that has not yet been achieved and h greater than T:
+
+`Required days = ceil((T × D - H) / (h - T))`
+
+Handle edge cases:
+
+- Target already achieved.
+- Future daily pace equals target.
+- Future daily pace is below target.
+- Missing historical data.
+- Invalid target values.
+- Zero historical days.
+
+Provide interactive controls for:
+
+- Desired average.
+- Planned daily study time.
+- Start date.
+- Historical period.
+- Gross versus focused hours.
+- Planned rest days.
+
+For non-uniform future schedules, simulate the daily sequence rather than blindly using the constant-pace formula.
+
+Display:
+
+- Required days.
+- Estimated achievement date.
+- Remaining cumulative deficit.
+- Expected average over time.
+- Scenario comparison chart.
+
+Allow comparison of multiple scenarios, such as 5, 6, 7, and 8 study hours per day.
+
+## 13. History and record management
+
+Create a searchable history of all study sessions and secondary activities.
+
+Support:
+
+- Daily, weekly, monthly, and table views.
+- Sorting.
+- Filtering.
+- Search.
+- Editing.
+- Deletion with confirmation.
+- Undo where feasible.
+- Bulk category updates.
+- Export.
+
+Clicking a session should display its complete details.
+
+For event-based sessions, include:
+
+- Focus intervals.
+- Distraction intervals.
+- Scheduled breaks.
+- Distraction reasons.
+- Session notes.
+- Derived metrics.
+- Complete timeline.
+
+Allow manual correction of inaccurate intervals through an explicit editing workflow.
+
+Preserve the distinction between original recorded events and subsequent corrections.
+
+## 14. Database architecture
+
+Design a normalized PostgreSQL schema.
+
+Suggested tables:
+
+- profiles
+- user_settings
+- subjects
+- aims
+- projects
+- tags
+- study_methods
+- timer_presets
+- study_sessions
+- session_events
+- session_segments
+- session_tags
+- distraction_reasons
+- secondary_activity_categories
+- secondary_activities
+- activity_tags
+- goals
+- goal_revisions
+- import_batches
+- import_issues
+
+Use UUID primary keys.
+
+Include ownership through user IDs.
+
+Include appropriate creation and modification timestamps.
+
+Use foreign keys, indexes, uniqueness constraints, and validation constraints.
+
+Store absolute timestamps in UTC and display them in the user's configured timezone.
+
+Default timezone: Asia/Kolkata.
+
+Allocate sessions crossing midnight across their corresponding local calendar days for daily analytics.
+
+Store durations internally as integer seconds.
+
+Avoid floating-point inconsistencies in time calculations.
+
+Choose either an append-only event log or an equally reliable segment-based approach as the authoritative timer record. Do not maintain multiple conflicting sources of truth.
+
+Derived aggregates should be reproducible.
+
+Implement Row Level Security on every table containing personal data.
+
+Prevent users from reading, modifying, or deleting records belonging to other accounts.
+
+## 15. Excel migration
+
+Implement a reliable import system for the existing workbook.
+
+Requirements:
+
+- Read all relevant historical study records.
+- Read secondary productivity records.
+- Preserve dates and timestamps.
+- Correctly interpret Excel date and time serials.
+- Preserve subject, aim, method, productivity, distraction, and notes.
+- Interpret cached formula values carefully.
+- Detect formulas whose cached values are unavailable.
+- Preserve original labels.
+- Suggest category normalization.
+- Detect invalid dates.
+- Detect inconsistent timestamps.
+- Detect possible duplicates.
+- Provide an import preview.
+- Provide an import validation report.
+- Allow user review before committing questionable records.
+- Make repeated imports idempotent.
+- Maintain an import audit trail.
+
+Do not import analytical pivot table rows as raw study sessions.
+
+Import historical productivity percentages as historical estimates when individual focus and distraction intervals are unavailable.
+
+Do not manufacture precise historical events from aggregate percentages.
+
+Compare imported totals against the workbook and explicitly report discrepancies.
+
+Provide an Excel or CSV export mechanism so that the user is never locked into the application.
+
+## 16. UI/UX design
+
+The visual identity should combine the strengths of:
+
+- Linear: clean, responsive interface.
+- GitHub: calendar heatmaps and consistency tracking.
+- Toggl Track: frictionless timer controls.
+- Obsidian: information density and customization.
+- Professional analytics dashboards: precise visualizations.
+
+Do not blindly clone these products.
+
+Create an original, cohesive design system.
+
+### Design requirements
+
+- Mobile-first.
+- Light and dark themes.
+- Consistent typography.
+- Clear visual hierarchy.
+- Excellent spacing.
+- Accessible contrast.
+- Touch-friendly controls.
+- Minimal animation.
+- Responsive layouts.
+- Persistent theme preference.
+- Useful empty states.
+- Clear error and loading states.
+
+Avoid:
+
+- Excessive gradients.
+- Excessive rounded cards.
+- Unnecessary decorative elements.
+- Large amounts of wasted screen space.
+- Generic AI-generated dashboard aesthetics.
+- Cluttered charts.
+- Tiny chart labels.
+- Charts without units or useful legends.
+- Horizontal scrolling on ordinary mobile screens.
+- Excessive motivational language.
+
+The timer should be usable comfortably with one hand.
+
+Analytics should be information-dense on desktop while remaining legible and interactive on mobile.
+
+Verify the interface at widths of approximately 360px, 390px, 768px, 1024px, and 1440px.
+
+## 17. Offline functionality and PWA
+
+Make the application installable as a Progressive Web App.
+
+Implement:
+
+- Web application manifest.
+- App icons.
+- Service worker.
+- Offline application shell.
+- IndexedDB persistence.
+- Active session recovery.
+- Offline session recording.
+- Offline secondary activity recording.
+- Synchronization queue.
+- Network status indicator.
+- Pending synchronization indicator.
+- Safe retry mechanism.
+- Duplicate prevention.
+
+Prioritize correct local recording over immediate server availability.
+
+The user must be able to finish an active study session without internet access.
+
+Synchronize when connectivity is restored and the application is able to execute.
+
+Document mobile operating system and browser restrictions on background execution.
+
+## 18. Security and privacy
+
+The application contains personal behavioral records.
+
+Implement:
+
+- Secure authentication.
+- Row Level Security.
+- Input validation.
+- Safe database access.
+- Appropriate session management.
+- Secure environment configuration.
+- Protection against cross-user data access.
+- Private database storage.
+- Export and backup functionality.
+
+Disable public registration after initial personal account setup where appropriate.
+
+The application source code may be public, but personal records must remain private.
+
+Do not commit:
+
+- The original Excel workbook.
+- Historical study records.
+- Database backups containing personal data.
+- Secret credentials.
+- Supabase service-role keys.
+- Private environment files.
+
+Create `.env.example` containing only safe placeholders.
+
+The Supabase publishable or anonymous client key may be used in the frontend as intended, but database access must be secured through authentication and Row Level Security.
+
+## 19. Testing requirements
+
+Testing is mandatory.
+
+Implement unit tests, integration tests, and end-to-end tests where appropriate.
+
+Prioritize:
+
+### Timer tests
+
+- Normal focus session.
+- Multiple pause and resume transitions.
+- Distraction duration calculation.
+- Scheduled break calculation.
+- Manual pause during Pomodoro.
+- Skipping a break.
+- Extending a break.
+- Finishing early.
+- Reloading an active session.
+- Offline recording.
+- Browser suspension recovery.
+- Cross-midnight sessions.
+- Cross-device session conflicts.
+
+### Analytics tests
+
+- Moving averages with missing calendar days.
+- Correct duration-weighted productivity.
+- Historical records with missing productivity.
+- Weekly and monthly aggregation.
+- Subject and project filtering.
+- Correct goal deficit calculations.
+- Average goal simulator edge cases.
+- Timezone correctness.
+
+### Database tests
+
+- Row Level Security.
+- Ownership validation.
+- Duplicate prevention.
+- Invalid duration constraints.
+- Import idempotency.
+- Safe category merging.
+
+### UI tests
+
+- Mobile navigation.
+- Timer controls.
+- Form validation.
+- Keyboard accessibility.
+- Empty states.
+- Offline indicators.
+- Error recovery.
+
+Use deterministic clocks or fake timers for testing timer logic.
+
+Use synthetic test fixtures rather than committing private study records.
+
+## 20. Repository organization
+
+Maintain a clean and modular repository.
+
+Suggested structure:
+
+```text
+study-observatory/
+├── src/
+│   ├── app/
+│   ├── components/
+│   │   ├── ui/
+│   │   ├── timer/
+│   │   ├── charts/
+│   │   └── forms/
+│   ├── features/
+│   │   ├── dashboard/
+│   │   ├── focus/
+│   │   ├── activities/
+│   │   ├── analytics/
+│   │   ├── goals/
+│   │   ├── history/
+│   │   ├── projects/
+│   │   └── settings/
+│   ├── lib/
+│   │   ├── database/
+│   │   ├── timer-engine/
+│   │   ├── analytics-engine/
+│   │   ├── goal-engine/
+│   │   ├── synchronization/
+│   │   └── validation/
+│   ├── hooks/
+│   ├── stores/
+│   ├── types/
+│   └── styles/
+├── supabase/
+│   └── migrations/
+├── scripts/
+│   └── import-excel/
+├── tests/
+├── public/
+├── docs/
+├── .github/
+│   └── workflows/
+├── .env.example
+├── .gitignore
+├── README.md
+├── DATA_DICTIONARY.md
+├── IMPLEMENTATION_PLAN.md
+└── AGENTS.md
+```
+
+The structure is illustrative. Adjust it when justified by the implementation.
+
+Keep timer logic independent of React components so that it can be tested without rendering the UI.
+
+Keep analytical calculations independent of chart libraries.
+
+## 21. Deployment
+
+Prepare the application for GitHub Pages deployment.
+
+Requirements:
+
+1. Configure the Vite base path correctly for the repository.
+2. Configure routing to work on GitHub Pages, including direct links and refreshes.
+3. Create a GitHub Actions workflow.
+4. Install dependencies using a reproducible lockfile.
+5. Run linting, type checking, and automated tests.
+6. Build the production application.
+7. Deploy the build output to GitHub Pages.
+8. Configure required safe environment variables.
+9. Verify authentication redirects.
+10. Verify PWA behavior on the deployed domain.
+11. Verify mobile and desktop functionality.
+
+If GitHub or Supabase authentication is unavailable, complete the code, migrations, workflows, and documentation and provide exact instructions for the remaining authorized setup.
+
+Do not claim deployment succeeded unless the live URL has been verified.
+
+Do not create paid infrastructure or incur charges without approval.
+
+Do not overwrite unrelated repository content.
+
+## 22. Implementation priorities
+
+Implement in the following order.
+
+### Phase 1 — Foundation
+
+- Workbook inspection.
+- Data dictionary.
+- Repository setup.
+- Design system.
+- Database schema.
+- Authentication.
+- Basic navigation.
+
+### Phase 2 — Core timer
+
+- Event-based timer engine.
+- Open-ended focus mode.
+- Pause and distraction tracking.
+- Pomodoro mode.
+- Scheduled breaks.
+- Session recovery.
+- Timer tests.
+
+This phase has the highest priority.
+
+### Phase 3 — Classification and activity tracking
+
+- Subjects.
+- Projects.
+- Aims.
+- Tags.
+- Custom methods.
+- Session templates.
+- Secondary productivity.
+- Manual recording.
+
+### Phase 4 — Persistence and historical migration
+
+- Database synchronization.
+- Offline storage.
+- Excel import.
+- Data validation.
+- History and editing.
+- Export.
+
+### Phase 5 — Goals and dashboard
+
+- Today dashboard.
+- Daily and weekly goals.
+- Project allocation targets.
+- Pace calculation.
+- Warning engine.
+- Goal simulator.
+
+### Phase 6 — Analytics
+
+- Time-series charts.
+- Moving averages.
+- Calendar heatmaps.
+- Subject and project analysis.
+- Focus and distraction analysis.
+- Pivot-table replacement.
+- Advanced analytics where justified.
+
+### Phase 7 — Production readiness
+
+- PWA installation.
+- Responsive design verification.
+- Accessibility review.
+- Security audit.
+- Integration tests.
+- Deployment.
+- Documentation.
+
+Do not spend excessive time polishing decorative UI before the timer engine and persistence are correct.
+
+## 23. Final acceptance criteria
+
+The application is complete only when the following workflow is possible:
+
+1. Open the application on a phone.
+2. Select or reuse a subject, project, aim, and tags.
+3. Start a study session.
+4. Pause when distracted.
+5. Resume when ready.
+6. Take a scheduled Pomodoro break.
+7. Complete the session.
+8. View the complete focus and distraction timeline.
+9. See daily and weekly goals update.
+10. See analytics and moving averages update.
+11. Log gym, reading, or another secondary activity.
+12. Open the application on a laptop and see the synchronized records.
+13. Recover a session after refreshing or reopening the application.
+14. Record a session offline and synchronize it later.
+15. Access historical Excel records through the same analytics interface.
+16. Export the complete personal dataset.
+17. Access the deployed application through its GitHub Pages URL.
+
+All core workflows must work without manually modifying the database.
+
+## 24. Instructions to the coding agent
+
+Do not stop after creating a conceptual plan or visual mockup.
+
+Implement the actual application.
+
+Work in logically separated phases and make meaningful commits where repository access permits.
+
+Inspect existing code before modifying it.
+
+Preserve working functionality.
+
+Do not leave non-functional buttons, placeholder charts, fabricated analytics, or fake backend integrations.
+
+Use realistic synthetic data only in a clearly identified development or demo mode.
+
+Run the application and inspect its actual behavior.
+
+Fix build errors, TypeScript errors, runtime errors, layout defects, and failing tests.
+
+Verify calculations with manually constructed examples.
+
+Document assumptions and significant architectural decisions.
+
+Ask for clarification only when an essential decision cannot safely be inferred.
+
+If blocked by external credentials or permissions, complete everything that does not depend on those credentials and clearly document the remaining steps.
+
+At completion, provide:
+
+- Repository structure.
+- Implemented functionality.
+- Architectural explanation.
+- Database schema.
+- Data migration results.
+- Testing results.
+- Deployment status.
+- Live URL, if deployment was verified.
+- Known limitations.
+- Instructions for future maintenance.
+
+The final product should feel like a purpose-built personal productivity observatory, not a generic habit tracker or a spreadsheet displayed inside a browser.
