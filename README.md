@@ -1,6 +1,8 @@
 # Study Observatory
 
-A personal, local-first study and productivity tracker: an event-based focus timer, distraction and low-productivity tracking, plans, weekly reviews, goals and analytics. Built with React, strict TypeScript and Vite. Data is stored in the browser (IndexedDB); nothing is sent to a server.
+**[Open the app](https://harsh54pro.github.io/Daily_tracker_app/)** · **[User guide (wiki)](https://github.com/Harsh54pro/Daily_tracker_app/wiki)**
+
+A personal, local-first study and productivity tracker: an event-based focus timer, distraction and low-productivity tracking, plans, weekly reviews, goals and analytics. Built with React, strict TypeScript and Vite. Data is stored in the browser (IndexedDB) and, if you sign in, synced between your devices through Supabase.
 
 ## Run it
 
@@ -12,7 +14,7 @@ npm run build          # type-check and build into dist/
 npx vite preview       # serve the production build
 ```
 
-To open it on a phone on the same Wi-Fi: `npm run dev -- --host 0.0.0.0`, then visit `http://<this PC's IP>:5173`.
+To open it on a phone on the same Wi-Fi: `npx vite --host 0.0.0.0`, then visit `http://<this PC's IP>:5173`.
 
 The Excel history import only works from the dev server on the computer that has `study tracker.xlsx`: run `python scripts/inspect_workbook.py`, then use **Review history** on Today. The workbook and the generated `private/workbook.json` are never committed or bundled.
 
