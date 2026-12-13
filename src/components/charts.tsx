@@ -27,11 +27,11 @@ export function StudyChart({data}: {data: StudyPoint[]}) {
       {[0, .25, .5, .75, 1].map(v => <g key={v}><line x1="40" x2={width} y1={bottom - v * (bottom - top)} y2={bottom - v * (bottom - top)} stroke="var(--line)" strokeDasharray="3 5"/><text x="0" y={bottom - v * (bottom - top) + 4}>{(v * max).toFixed(1)}h</text></g>)}
       {data.map((d, i) => <g key={d.date}>
         <title>{d.date}: {hours(d.focus)}h focus / {hours(d.gross)}h gross; MA7 {hours(d.ma)}h</title>
-        <rect x={44 + i * step} y={y(d.gross)} width={Math.max(2, step * .55)} height={bottom - y(d.gross)} rx="3" fill="var(--chart-pale)"/>
-        <rect x={44 + i * step} y={y(d.focus)} width={Math.max(2, step * .55)} height={bottom - y(d.focus)} rx="3" fill="#4b8064"/>
+        <rect className="bar-grow" style={{animationDelay: `${Math.min(i, 40) * 18}ms`}} x={44 + i * step} y={y(d.gross)} width={Math.max(2, step * .55)} height={bottom - y(d.gross)} rx="3" fill="var(--chart-pale)"/>
+        <rect className="bar-grow" style={{animationDelay: `${Math.min(i, 40) * 18 + 90}ms`}} x={44 + i * step} y={y(d.focus)} width={Math.max(2, step * .55)} height={bottom - y(d.focus)} rx="3" fill="#4b8064"/>
         {(i % Math.ceil(data.length / 7) === 0 || i === data.length - 1) && <text textAnchor="middle" x={44 + i * step + step * .25} y="194">{new Date(d.date + 'T12:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short'})}</text>}
       </g>)}
-      <polyline points={data.map((d, i) => `${44 + i * step + step * .25},${y(d.ma)}`).join(' ')} fill="none" stroke="#b68b47" strokeWidth="2" strokeDasharray="5 4"/>
+      <polyline className="line-draw" points={data.map((d, i) => `${44 + i * step + step * .25},${y(d.ma)}`).join(' ')} fill="none" stroke="#b68b47" strokeWidth="2" strokeDasharray="5 4"/>
     </svg>
     <div className="legend"><span><i/>Focused time</span><span><i className="pale"/>Gross time</span><span><i className="gold"/>7-day average</span></div>
   </div>

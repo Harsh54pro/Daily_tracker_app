@@ -69,12 +69,12 @@ export function AnalyticsPage() {
       <span>{new Date(heatYear, heatMonth).toLocaleDateString('en-IN', {month: 'long', year: 'numeric'})}</span>
       <button className="icon-btn" aria-label="Next month" onClick={() => { if (heatMonth === 11) { setHeatMonth(0); setHeatYear(heatYear + 1) } else setHeatMonth(heatMonth + 1) }}><ChevronRight size={17}/></button>
     </div>}>
-      <div className="calendar">
+      <div className="calendar" key={`${heatYear}-${heatMonth}`}>
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => <span key={d}>{d}</span>)}
         {Array.from({length: (new Date(heatYear, heatMonth, 1).getDay() + 6) % 7}, (_, i) => <i key={'blank' + i}/>)}
         {Array.from({length: new Date(heatYear, heatMonth + 1, 0).getDate()}, (_, i) => {
           const date = `${heatYear}-${String(heatMonth + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`, v = daily(chartRecords, date).focus / 3600
-          return <button key={i} style={{background: v > 0 ? `color-mix(in srgb, var(--green) ${Math.min(90, 20 + v * 12)}%,var(--panel))` : undefined, color: v > 4 ? 'white' : undefined}} title={`${date} · ${v.toFixed(1)}h focus`} onClick={() => { filters.setDate(date); filters.setLowOnly(false); go('History') }}><span>{i + 1}</span><small>{v > 0 ? v.toFixed(1) + 'h' : '—'}</small></button>
+          return <button key={i} style={{animationDelay: `${i * 14}ms`, background: v > 0 ? `color-mix(in srgb, var(--green) ${Math.min(90, 20 + v * 12)}%,var(--panel))` : undefined, color: v > 4 ? 'white' : undefined}} title={`${date} · ${v.toFixed(1)}h focus`} onClick={() => { filters.setDate(date); filters.setLowOnly(false); go('History') }}><span>{i + 1}</span><small>{v > 0 ? v.toFixed(1) + 'h' : '—'}</small></button>
         })}
       </div>
     </Panel>

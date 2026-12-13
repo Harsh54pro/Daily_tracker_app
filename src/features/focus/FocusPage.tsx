@@ -18,12 +18,12 @@ export function FocusPage() {
   const arc = display.progress * 798
 
   return <div className="focus-layout">
-    <section className={`panel timer-panel ${state === 'DISTRACTED' ? 'is-distracted' : state === 'SCHEDULED_BREAK' ? 'is-break' : ''}`}>
+    <section className={`panel timer-panel ${state === 'DISTRACTED' ? 'is-distracted' : state === 'SCHEDULED_BREAK' ? 'is-break' : active ? 'is-focusing' : ''}`}>
       <div className="mode-switch">
         <button disabled={!!active} className={mode === 'open' ? 'on' : ''} onClick={() => setDraft({mode: 'open'})}>Open-ended focus</button>
         <button disabled={!!active} className={mode === 'pomodoro' ? 'on' : ''} onClick={() => setDraft({mode: 'pomodoro'})}>Pomodoro</button>
       </div>
-      <div className="timer-state"><span className={active ? 'live-dot' : ''}/>{state === 'DISTRACTED' ? 'DISTRACTION · COUNTDOWN PAUSED' : state === 'SCHEDULED_BREAK' ? 'SCHEDULED BREAK' : active ? 'FOCUS IN PROGRESS' : 'READY WHEN YOU ARE'}</div>
+      <div className="timer-state" key={state ?? 'idle'}><span className={active ? 'live-dot' : ''}/>{state === 'DISTRACTED' ? 'DISTRACTION · COUNTDOWN PAUSED' : state === 'SCHEDULED_BREAK' ? 'SCHEDULED BREAK' : active ? 'FOCUS IN PROGRESS' : 'READY WHEN YOU ARE'}</div>
       <div className="timer-face">
         <svg viewBox="0 0 280 280" aria-hidden="true"><circle cx="140" cy="140" r="127"/><circle className="timer-arc" cx="140" cy="140" r="127" strokeDasharray={`${arc} 798`}/></svg>
         <div><strong>{clock}</strong><span>{active ? active.subject : draft.subject}</span><small>{active?.config ? `Cycle ${active.cycle} of ${active.config.cycles}` : active ? 'Time spent focused' : 'A little space to concentrate'}</small></div>

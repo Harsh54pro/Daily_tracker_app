@@ -7,6 +7,7 @@ import {useApp} from '../../app/context'
 import {Empty, Panel, Progress} from '../../components/ui'
 import {StudyChart} from '../../components/charts'
 import {SessionRows} from '../../components/SessionRows'
+import {AnimatedNumber} from '../../components/motion'
 
 /** Shown on Today when too many recent sessions fell below the productivity threshold. */
 function LowProductivityWarning() {
@@ -97,10 +98,10 @@ export function TodayPage() {
     <LowProductivityWarning/>
     <MissingReasons/>
     <div className="stats-grid">
-      <div className="stat"><div><span>Focused today</span><Focus size={18}/></div><strong>{hours(todayStats.focus)}<small>hrs</small></strong><p>{hours(todayStats.gross)}h gross study time</p><div className="tiny-bar"><i style={{width: `${Math.min(100, todayStats.focus / (p.daily * 36))}%`}}/></div></div>
-      <div className="stat"><div><span>Focus productivity</span><Activity size={18}/></div><strong>{todayStats.productivity === null ? '—' : Math.round(todayStats.productivity * 100)}<small>%</small></strong><p>{Math.round(todayStats.distraction / 60)}m distracted · breaks excluded</p></div>
-      <div className="stat"><div><span>This week</span><CalendarDays size={18}/></div><strong>{hours(weekFocus)}<small>/ {p.weekly} hrs</small></strong><p>{weekRemaining.toFixed(1)}h remaining this week</p></div>
-      <div className="stat"><div><span>Current streak</span><Flame size={18}/></div><strong>{streak}<small>{streak === 1 ? 'day' : 'days'}</small></strong><p>{hours(ma7)}h daily average · last 7 days</p></div>
+      <div className="stat"><div><span>Focused today</span><Focus size={18}/></div><strong><AnimatedNumber value={todayStats.focus / 3600} decimals={1}/><small>hrs</small></strong><p>{hours(todayStats.gross)}h gross study time</p><div className="tiny-bar"><i style={{width: `${Math.min(100, todayStats.focus / (p.daily * 36))}%`}}/></div></div>
+      <div className="stat"><div><span>Focus productivity</span><Activity size={18}/></div><strong>{todayStats.productivity === null ? '—' : <AnimatedNumber value={Math.round(todayStats.productivity * 100)}/>}<small>%</small></strong><p>{Math.round(todayStats.distraction / 60)}m distracted · breaks excluded</p></div>
+      <div className="stat"><div><span>This week</span><CalendarDays size={18}/></div><strong><AnimatedNumber value={weekFocus / 3600} decimals={1}/><small>/ {p.weekly} hrs</small></strong><p>{weekRemaining.toFixed(1)}h remaining this week</p></div>
+      <div className="stat"><div><span>Current streak</span><Flame size={18}/></div><strong><AnimatedNumber value={streak}/><small>{streak === 1 ? 'day' : 'days'}</small></strong><p>{hours(ma7)}h daily average · last 7 days</p></div>
     </div>
     <div className="dashboard-grid">
       <div className="wide-column">
@@ -127,7 +128,7 @@ export function TodayPage() {
         <Deadlines/>
         <Panel title="Today’s intention" meta={<Target size={17} className="subtle"/>}>
           <div className="daily-goal">
-            <div className="goal-circle" style={{background: `conic-gradient(var(--green) ${Math.min(100, todayStats.focus / (p.daily * 36))}%,var(--line) 0)`}}><div><strong>{Math.round(todayStats.focus / (p.daily * 36))}%</strong><span>of daily goal</span></div></div>
+            <div className={`goal-circle${todayStats.focus >= p.daily * 3600 ? ' reached' : ''}`} style={{['--pct' as string]: `${Math.min(100, todayStats.focus / (p.daily * 36))}%`}}><div><strong><AnimatedNumber value={Math.round(todayStats.focus / (p.daily * 36))}/>%</strong><span>of daily goal</span></div></div>
             <h3>{hours(todayStats.focus)} <span>/ {p.daily} focused hours</span></h3>
             <p>{Math.max(0, p.daily - todayStats.focus / 3600).toFixed(1)} hours left to reach your goal</p>
             <button className="text-button" onClick={() => go('Goals')}>Adjust your goals<ArrowRight size={14}/></button>

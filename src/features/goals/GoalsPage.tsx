@@ -4,15 +4,16 @@ import {requiredDays, shift, totals, week, type Goal} from '../../lib/engine'
 import {goalProgress} from '../../lib/planning'
 import {useApp} from '../../app/context'
 import {Field, Panel, Progress} from '../../components/ui'
+import {AnimatedNumber} from '../../components/motion'
 
 function GoalCard({goal}: {goal: Goal}) {
   const {all, now, today} = useApp()
   const {actual, remaining, daysLeft, expected, perDay} = goalProgress(goal, all, today, now)
-  return <div className="goal-card">
+  return <div className={`goal-card${remaining === 0 ? ' complete' : ''}`}>
     <div className="row"><span className="goal-icon"><Target size={19}/></span><span className="badge">{remaining === 0 ? 'Complete' : daysLeft === 0 ? 'Ended' : daysLeft === 1 ? 'Last day' : `${daysLeft} days left`}</span></div>
     <h3>{goal.name}</h3>
     <p>{goal.secondary ? 'Secondary hours' : 'Focus hours'} · {[goal.subject, goal.aim].filter(Boolean).join(' · ') || 'All subjects'} · {goal.start} → {goal.end}</p>
-    <div className="goal-value">{actual.toFixed(1)} <small>/ {goal.target} h</small><span>{Math.round(actual / goal.target * 100)}%</span></div>
+    <div className="goal-value"><AnimatedNumber value={actual} decimals={1}/> <small>/ {goal.target} h</small><span>{Math.round(actual / goal.target * 100)}%</span></div>
     <Progress value={actual / goal.target * 100}/>
     <p>{remaining === 0 ? 'Goal complete' : perDay === null ? `Period ended · ${remaining.toFixed(1)}h short` : `${remaining.toFixed(1)}h to go · ${perDay.toFixed(1)}h/day needed`}</p>
     {remaining > 0 && expected > actual && <small className="attention">{(expected - actual).toFixed(1)}h behind calendar pace</small>}

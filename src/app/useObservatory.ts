@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import {day, recover, transition, type Session, type State} from '../lib/engine'
+import {daily, day, recover, totals, transition, type Session, type State} from '../lib/engine'
 import {initial, read, snapshot, write, type Store} from '../lib/db'
 import {needsLowReason} from '../lib/insights'
 import {canShareFiles, saveFile, sessionsCsv, shareFile} from '../lib/exporters'
@@ -25,6 +25,7 @@ export function useObservatory() {
   const [online, setOnline] = useState(navigator.onLine)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
+  const [celebrate, setCelebrate] = useState({n: 0, big: false})
   const [modal, setModal] = useState<Modal>(null)
   const [detail, setDetail] = useState<Session | null>(null)
   const [reasonFor, setReasonFor] = useState<string | null>(null)
@@ -114,9 +115,15 @@ export function useObservatory() {
     writeQueue.current = writeQueue.current.then(() => write(value)).catch(() => setError('Could not save to IndexedDB. A recovery copy remains in this browser; export a backup.'))
   }
   /** Move a completed session into history and ask for a reason if it fell below the threshold. */
+  /** Saves a finished session. Returns true when it carried today past the daily goal. */
   function complete(next: Session) {
+    const s0 = current.current, t = day(Date.now()), goal = s0.preferences.daily * 3600
+    const before = daily(s0.sessions, t).focus, after = daily([...s0.sessions, next], t).focus
+    const reached = goal > 0 && before < goal && after >= goal
     update(s => ({...s, active: null, sessions: [...s.sessions, next]}))
-    if (needsLowReason(next, current.current.preferences.lowProductivity.threshold)) setReasonFor(next.id)
+    if ((totals(next, Date.now())?.focus ?? 0) >= 60) setCelebrate(c => ({n: c.n + 1, big: reached}))
+    if (needsLowReason(next, s0.preferences.lowProductivity.threshold)) setReasonFor(next.id)
+    return reached
   }
 
   // Reconstruct overdue Pomodoro boundaries from timestamps (see IMPLEMENTATION_PLAN recovery policy).
@@ -250,8 +257,8 @@ export function useObservatory() {
       let next = transition(recover(live), state, Date.now(), type)
       if (live.events.at(-1)?.state === 'SCHEDULED_BREAK' && (state === 'FOCUSING' || state === 'DISTRACTED')) next = {...next, cycle: (live.cycle ?? 1) + 1}
       if (next.events.at(-1)?.state === 'COMPLETED') {
-        complete(next)
-        notify('Session saved. Your time is accounted for.')
+        const reached = complete(next)
+        notify(reached ? `Daily goal reached: ${current.current.preferences.daily}h of focus today. Well done.` : 'Session saved. Your time is accounted for.')
         go('Today')
       } else update(s => ({...s, active: next}))
     } catch (e) { setError(String(e)) }
@@ -357,5 +364,5 @@ export function useObservatory() {
   // Keep the detail dialog in step with edits (e.g. a reason added after opening it).
   const liveDetail = detail ? store.sessions.find(s => s.id === detail.id) ?? detail : null
   const reasonSession = reasonFor ? store.sessions.find(s => s.id === reasonFor) ?? null : null
-  return {app, ui: {toast, modal, detail: liveDetail, reasonSession, closeReason: () => setReasonFor(null), importPreview, more, setMore, miniWindow: mini}}
+  return {app, ui: {toast, celebrate, modal, detail: liveDetail, reasonSession, closeReason: () => setReasonFor(null), importPreview, more, setMore, miniWindow: mini}}
 }

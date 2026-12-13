@@ -107,3 +107,148 @@ kbd{font:600 10px/1 'DM Sans',sans-serif;border:1px solid var(--line);border-bot
 
 .sync-form{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.sync-form input{flex:1;min-width:200px}.sync-form+.subtle{margin-top:10px}.sync-sent{display:flex;gap:14px;align-items:center;justify-content:space-between;background:var(--green-pale);border-radius:8px;padding:14px 16px;margin-top:16px}.sync-sent p{font-size:12px}.form-error{color:#b55d48;font-size:11px;margin-top:10px}.badge svg{vertical-align:-2px;margin-right:4px}
 @media(max-width:700px){.sync-form .button{flex:1}}
+
+/* Motion. Entrances use fill-mode "backwards" so hover transforms still work afterwards. */
+@property --pct{syntax:'<percentage>';inherits:false;initial-value:0%}
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:translateY(18px) scale(.96)}}
+@keyframes pop-in{from{opacity:0;transform:scale(.85)}}
+@keyframes fill{from{width:0}}
+@keyframes grow-up{from{transform:scaleY(0)}}
+@keyframes ring-in{from{--pct:0%}}
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 #649356aa}70%,100%{box-shadow:0 0 0 7px #64935600}}
+@keyframes orbit{from{transform:rotate(-20deg)}to{transform:rotate(340deg)}}
+@keyframes counter-orbit{from{transform:rotate(20deg)}to{transform:rotate(-340deg)}}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-30px,18px) scale(1.12)}}
+@keyframes breathe{0%,100%{transform:scale(.94);opacity:.55}50%{transform:scale(1.04);opacity:1}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 #87a56f00}50%{box-shadow:0 0 0 8px #87a56f30}}
+@keyframes nav-pop{0%{transform:scale(1)}40%{transform:scale(1.25) translateY(-2px)}100%{transform:scale(1)}}
+@keyframes toast-in{from{opacity:0;transform:translate(-50%,24px) scale(.94)}}
+@keyframes toast-timer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes burst{0%{transform:translate(0,0) rotate(0);opacity:1}40%{transform:translate(calc(var(--x)*.7),var(--y)) rotate(calc(var(--r)*.5));opacity:1}100%{transform:translate(var(--x),calc(var(--y) + 460px)) rotate(var(--r));opacity:0}}
+@keyframes theme-reveal{from{clip-path:circle(0 at var(--vt-x,50%) var(--vt-y,50%))}to{clip-path:circle(150vmax at var(--vt-x,50%) var(--vt-y,50%))}}
+@keyframes loading-pulse{0%,100%{opacity:.45;transform:scale(.98)}50%{opacity:1;transform:scale(1)}}
+
+/* Page and content entrances */
+.page-heading .eyebrow{animation:rise .5s var(--ease-out) backwards}
+.page-heading h1{animation:rise .55s 50ms var(--ease-out) backwards}
+.page-heading .heading-row p{animation:rise .55s 100ms var(--ease-out) backwards}
+.page-heading .heading-row>.button{animation:pop .5s 120ms var(--spring) backwards}
+.page-enter>*{animation:rise .55s var(--ease-out) backwards}
+.page-enter>*:nth-child(2){animation-delay:50ms}.page-enter>*:nth-child(3){animation-delay:100ms}.page-enter>*:nth-child(4){animation-delay:150ms}.page-enter>*:nth-child(n+5){animation-delay:200ms}
+.stats-grid>*,.goal-grid>*,.analytics-grid>*,.category-grid>*,.wide-column>*,.narrow-column>*{animation:rise .6s var(--ease-out) backwards}
+:is(.stats-grid,.goal-grid,.analytics-grid,.category-grid,.wide-column,.narrow-column)>*:nth-child(2){animation-delay:70ms}
+:is(.stats-grid,.goal-grid,.analytics-grid,.category-grid,.wide-column,.narrow-column)>*:nth-child(3){animation-delay:140ms}
+:is(.stats-grid,.goal-grid,.analytics-grid,.category-grid,.wide-column,.narrow-column)>*:nth-child(4){animation-delay:210ms}
+:is(.stats-grid,.goal-grid,.analytics-grid,.category-grid,.wide-column,.narrow-column)>*:nth-child(n+5){animation-delay:280ms}
+.session-row,.deadline,.insight,.allocation,.setting-row,.category-list>div{animation:rise .45s var(--ease-out) backwards}
+:is(.session-row,.deadline,.insight,.allocation):nth-child(2){animation-delay:40ms}:is(.session-row,.deadline,.insight,.allocation):nth-child(3){animation-delay:80ms}:is(.session-row,.deadline,.insight,.allocation):nth-child(4){animation-delay:120ms}:is(.session-row,.deadline,.insight,.allocation):nth-child(5){animation-delay:160ms}:is(.session-row,.deadline,.insight,.allocation):nth-child(n+6){animation-delay:200ms}
+.error-banner,.low-warning,.backup-banner,.active-banner,.import-banner,.sync-sent,.form-error{animation:rise .45s var(--ease-out) backwards}
+.loading{animation:loading-pulse 1.6s ease-in-out infinite}
+
+/* Buttons and controls */
+.button{transition:background .2s,color .2s,border-color .2s,transform .25s var(--spring),box-shadow .25s}
+.button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 16px #1833231c}
+.button:active:not(:disabled){transform:scale(.96);transition-duration:.08s;box-shadow:none}
+.button.transparent:hover:not(:disabled){box-shadow:none}
+.button.primary{position:relative;overflow:hidden;isolation:isolate}
+.button.primary::after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 30%,#ffffff38 50%,transparent 70%);transform:translateX(-130%);transition:transform .75s var(--ease-out)}
+.button.primary:hover::after{transform:translateX(130%)}
+.button svg,.text-button svg{transition:transform .25s var(--spring)}
+.button:hover svg:last-child:not(:first-child),.text-button:hover svg{transform:translateX(3px)}
+.text-button{transition:color .2s,opacity .2s}.text-button:hover{opacity:.8}
+.icon-btn{transition:background .2s,color .2s,transform .2s var(--spring)}.icon-btn:active{transform:scale(.88)}
+input,select,textarea{transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:#9bb28e;box-shadow:0 0 0 3px var(--green-pale)}
+.search-box{transition:border-color .2s,box-shadow .2s}.search-box:focus-within{border-color:#9bb28e;box-shadow:0 0 0 3px var(--green-pale)}.search-box input:focus{box-shadow:none}
+.presets button,.reasons button,.reason-chips button,.mode-switch button{transition:background .2s,color .2s,border-color .2s,transform .2s var(--spring),box-shadow .2s}
+.presets button:active,.reasons button:active,.reason-chips button:active{transform:scale(.93)}
+.reasons button:hover,.reason-chips button:hover,.presets button:hover{border-color:#9bb28e}
+.chosen,.reason-chips button.chosen{animation:pop-in .3s var(--spring)}
+.reasons{animation:rise .4s var(--ease-out) backwards}
+.check-filter input,.calendar button{transition:transform .2s var(--spring),outline-color .2s}
+
+/* Cards */
+.stat,.goal-card,.quick-start button,.calendar button{transition:transform .3s var(--spring),box-shadow .3s,border-color .2s}
+.stat:hover,.goal-card:hover{transform:translateY(-3px);box-shadow:0 10px 28px #1833230f}
+.stat>div:first-child svg,.goal-icon svg{transition:transform .4s var(--spring)}
+.stat:hover>div:first-child svg,.goal-card:hover .goal-icon svg{transform:scale(1.18) rotate(-8deg)}
+.quick-start button:hover{transform:translateY(-2px);box-shadow:0 6px 18px #1833231a}
+.quick-start button:active{transform:scale(.97)}
+.calendar button{animation:pop-in .4s var(--ease-out) backwards}
+.calendar button:hover{transform:scale(1.07);z-index:1}
+.goal-card.complete{border-color:#bcd0ad}
+.goal-card.complete .goal-icon{animation:glow 2.4s ease-in-out infinite}
+.session-row{transition:background .2s,padding .25s var(--ease-out);border-radius:7px}
+.session-row:hover{background:var(--green-pale);padding-left:8px;padding-right:8px}
+.session-row>svg{transition:transform .25s var(--spring)}.session-row:hover>svg{transform:translateX(3px)}
+.deadline{transition:padding .25s var(--ease-out)}.deadline:hover{padding-left:6px}
+
+/* Progress, rings, charts */
+.progress i,.tiny-bar i{animation:fill 1.1s .15s var(--ease-out) backwards;transition:width .6s var(--ease-out)}
+.goal-circle{background:conic-gradient(var(--green) var(--pct),var(--line) 0);transition:--pct .9s var(--ease-out);animation:ring-in 1.3s .2s var(--ease-out) backwards}
+.goal-circle.reached{animation:ring-in 1.3s .2s var(--ease-out) backwards,glow 2.6s 1.5s ease-in-out infinite}
+.bar-grow{transform-box:fill-box;transform-origin:bottom;animation:grow-up .7s var(--ease-out) backwards}
+.line-draw{animation:fade .8s .55s ease-out backwards}
+.week-bars .bar i{transform-origin:bottom;animation:grow-up .75s var(--ease-out) backwards;transition:height .5s var(--ease-out)}
+.week-bars>div:nth-child(2) .bar i{animation-delay:50ms}.week-bars>div:nth-child(3) .bar i{animation-delay:100ms}.week-bars>div:nth-child(4) .bar i{animation-delay:150ms}.week-bars>div:nth-child(5) .bar i{animation-delay:200ms}.week-bars>div:nth-child(6) .bar i{animation-delay:250ms}.week-bars>div:nth-child(7) .bar i{animation-delay:300ms}
+.week-bars>div{transition:transform .25s var(--spring)}.week-bars>div:hover{transform:translateY(-3px)}
+.timeline button{transition:opacity .2s,flex-grow .6s var(--ease-out)}
+
+/* Live indicators */
+.live-dot{animation:pulse-ring 2s ease-out infinite}
+
+/* Today hero: a slowly turning orbit and a drifting glow */
+.focus-invitation::before{content:'';position:absolute;width:320px;height:320px;right:-60px;top:-90px;border-radius:50%;background:radial-gradient(circle,#d7e6c6 0%,transparent 65%);animation:drift 14s ease-in-out infinite;pointer-events:none}
+.focus-invitation>*{position:relative}
+.focus-invitation>.orbit-art{position:absolute;animation:orbit 80s linear infinite}
+.orbit-art span{animation:counter-orbit 80s linear infinite}
+.orbit-art>div:nth-child(3){box-shadow:0 0 10px 2px #95ac7c99}
+[data-theme=dark] .focus-invitation::before{background:radial-gradient(circle,#3c5a38 0%,transparent 65%)}
+
+/* Timer: a soft halo that breathes while you focus and changes colour with the state */
+.timer-face::before{content:'';position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle,#87a56f40 0%,transparent 70%);opacity:0;transition:opacity .6s}
+.timer-face>div{position:relative}
+.is-focusing .timer-face::before{opacity:1;animation:breathe 4.5s ease-in-out infinite}
+.is-distracted .timer-face::before{opacity:1;background:radial-gradient(circle,#c28f3d38 0%,transparent 70%);animation:breathe 2.4s ease-in-out infinite}
+.is-break .timer-face::before{opacity:1;background:radial-gradient(circle,#739bbb38 0%,transparent 70%);animation:breathe 6s ease-in-out infinite}
+.timer-face .timer-arc{transition:stroke-dasharray 1s linear,stroke .5s}
+.timer-face>svg circle{transition:stroke .5s}
+.timer-state{transition:color .4s;animation:fade .45s ease-out backwards}
+.timer-face strong{transition:color .4s}
+.is-distracted .timer-face strong{color:#a8772d}
+.is-break .timer-face strong{color:#5a83a3}
+.timer-totals{animation:rise .45s var(--ease-out) backwards}
+.mode-switch button.on{animation:pop-in .3s var(--spring)}
+
+/* Navigation */
+.sidebar nav button{position:relative;transition:background .2s,color .2s}
+.sidebar nav button::before{content:'';position:absolute;left:-6px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--green);transform:scaleY(0);transition:transform .35s var(--spring)}
+.sidebar nav button.selected::before{transform:scaleY(1)}
+.sidebar nav button svg{transition:transform .3s var(--spring)}
+.sidebar nav button:hover svg{transform:scale(1.12)}
+.sidebar nav button.selected svg{animation:nav-pop .45s var(--spring)}
+.mobile-nav button{border-radius:12px;transition:background .25s,color .25s}
+.mobile-nav button.selected{background:var(--green-pale)}
+.mobile-nav button.selected svg{animation:nav-pop .45s var(--spring)}
+.more-menu{animation:pop .3s var(--spring) backwards;transform-origin:bottom right}
+
+/* Dialogs and toasts */
+.modal-backdrop{animation:fade .25s ease-out backwards}
+.modal{animation:pop .4s var(--spring) backwards}
+.toast{animation:toast-in .5s var(--spring) backwards;overflow:hidden}
+.toast::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff40;transform-origin:left;animation:toast-timer 4s linear forwards}
+
+/* Confetti for a finished session (bigger when the daily goal is reached) */
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}
+.confetti i{position:absolute;bottom:110px;animation:burst 1.9s cubic-bezier(.2,.65,.35,1) both}
+.confetti.big i{bottom:0;animation-duration:2.4s}
+
+/* Theme switch: the new theme spreads out from the button */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:theme-reveal .65s var(--ease-out)}
+
+@media(hover:none){.stat:hover,.goal-card:hover,.quick-start button:hover,.button:hover:not(:disabled){transform:none;box-shadow:none}.session-row:hover{padding-left:0;padding-right:0;background:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}::view-transition-new(root){animation:none}}

@@ -5,6 +5,7 @@ import {lowPatterns} from '../../lib/insights'
 import {weekSummary} from '../../lib/planning'
 import {useApp} from '../../app/context'
 import {Empty, Panel, Progress} from '../../components/ui'
+import {AnimatedNumber} from '../../components/motion'
 
 const weekday = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-IN', {weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC'})
 
@@ -26,14 +27,14 @@ export function ReviewPage() {
       {start !== week(today) && <button className="text-button" onClick={() => setStart(week(today))}>This week</button>}
     </div>
     <div className="stats-grid">
-      <div className="stat"><span>Focused</span><strong>{hours(w.focus)}<small>/ {p.weekly} hrs</small></strong><p>{Math.round(w.focus / 36 / p.weekly)}% of weekly target</p></div>
-      <div className="stat"><span>Focus productivity</span><strong>{w.productivity === null ? '—' : Math.round(w.productivity * 100)}<small>%</small></strong><p>{hours(w.distraction)}h distracted · {hours(w.breaks)}h planned breaks</p></div>
+      <div className="stat"><span>Focused</span><strong><AnimatedNumber value={w.focus / 3600} decimals={1}/><small>/ {p.weekly} hrs</small></strong><p>{Math.round(w.focus / 36 / p.weekly)}% of weekly target</p></div>
+      <div className="stat"><span>Focus productivity</span><strong>{w.productivity === null ? '—' : <AnimatedNumber value={Math.round(w.productivity * 100)}/>}<small>%</small></strong><p>{hours(w.distraction)}h distracted · {hours(w.breaks)}h planned breaks</p></div>
       <div className="stat"><span>Active days</span><strong>{w.activeDays}<small>/ 7</small></strong><p>{w.sessions} study sessions · {hours(w.secondary)}h secondary</p></div>
       <div className="stat"><span>Below {p.lowProductivity.threshold}%</span><strong>{w.lowSessions}<small>sessions</small></strong><p>of {w.knownSessions} with known productivity</p></div>
     </div>
     <div className="analytics-grid">
       <Panel title="Day by day" meta={<span className="subtle">Focused · gross hours</span>}>
-        <div className="week-bars">
+        <div className="week-bars" key={start}>
           {w.days.map(d => <div key={d.date} className={`${d.future ? 'future' : ''}${w.best?.date === d.date ? ' best' : ''}`} title={`${d.date}: ${hours(d.focus)}h focused, ${hours(d.gross)}h gross`}>
             <span className="bar"><i className="gross" style={{height: `${d.gross / max * 100}%`}}/><i className="focus" style={{height: `${d.focus / max * 100}%`}}/></span>
             <strong>{hours(d.focus)}</strong>

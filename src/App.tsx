@@ -1,5 +1,6 @@
 import {Activity, AlertTriangle, ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronRight, ClipboardCheck, DatabaseBackup, Focus, FolderKanban, History, LayoutDashboard, Leaf, Moon, MoreHorizontal, PictureInPicture2, Play, Plus, Settings, Share2, ShieldCheck, Sun, Target, WifiOff, X} from 'lucide-react'
 import type {ComponentType} from 'react'
+import {flushSync} from 'react-dom'
 import {duration, totals} from './lib/engine'
 import {AppProvider, type Page} from './app/context'
 import {useObservatory} from './app/useObservatory'
@@ -18,6 +19,7 @@ import {ImportPreview} from './features/dialogs/ImportPreview'
 import {PlanDialog} from './features/dialogs/PlanDialog'
 import {ReviewPage} from './features/review/ReviewPage'
 import {MiniTimer} from './components/MiniTimer'
+import {Celebration} from './components/motion'
 import {backupAgeText} from './components/BackupAge'
 import {syncStatusText} from './features/settings/CloudPanel'
 
@@ -50,7 +52,14 @@ export default function App() {
   }
   const Current = pages[page] ?? TodayPage
   const [title, subtitle] = headings[page] ?? headings.Today
-  const toggleTheme = () => update(s => ({...s, preferences: {...s.preferences, dark: !p.dark}}))
+  const toggleTheme = (e: {clientX: number; clientY: number}) => {
+    const flip = () => update(s => ({...s, preferences: {...s.preferences, dark: !p.dark}}))
+    const doc = document as Document & {startViewTransition?: (cb: () => void) => unknown}
+    if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return flip()
+    document.documentElement.style.setProperty('--vt-x', `${e.clientX}px`)
+    document.documentElement.style.setProperty('--vt-y', `${e.clientY}px`)
+    doc.startViewTransition(() => flushSync(flip))
+  }
 
   return <AppProvider value={app}>
     <div className="app">
@@ -58,7 +67,7 @@ export default function App() {
         <a className="brand" href="#Today"><span><Activity size={23}/></span><div>observatory<small>TIME, WITH INTENTION</small></div></a>
         <div className="workspace"><span className="avatar">{initials(p.name)}</span><div>{firstName(p.name)}’s workspace<small>Personal observatory</small></div><span className="beta">BETA</span></div>
         <div className="nav-label">WORKSPACE</div>
-        <nav>{nav.map(n => <button key={n.name} className={page === n.name ? 'selected' : ''} onClick={() => go(n.name)}><n.icon size={19}/>{n.name}{n.name === 'Focus' && active && <i className="live-dot"/>}</button>)}</nav>
+        <nav>{nav.map(n => <button key={n.name} className={page === n.name ? 'selected' : ''} aria-current={page === n.name ? 'page' : undefined} onClick={() => go(n.name)}><n.icon size={19}/>{n.name}{n.name === 'Focus' && active && <i className="live-dot"/>}</button>)}</nav>
         <div className="sidebar-bottom">
           <button className={`local-note${backup.due ? ' due' : ''}`} onClick={() => go('Settings')}>{backup.due ? <DatabaseBackup size={17}/> : <ShieldCheck size={17}/>}<div>{cloud.email ? 'Cloud sync on' : 'Saved on this device'}<small>{cloud.email ? syncStatusText(cloud.status, cloud.lastSyncAt, now) : backupAgeText(backup.lastAt, now)}</small></div></button>
           <button className={page === 'Settings' ? 'selected' : ''} onClick={() => go('Settings')}><Settings size={18}/>Settings & data</button>
@@ -71,7 +80,7 @@ export default function App() {
           <div>{mini.supported && <button className="icon-btn" aria-label={mini.open ? 'Close mini timer' : 'Pop out mini timer'} title="Mini timer (stays on top)" onClick={mini.toggle}><PictureInPicture2 size={17}/></button>}<span className="save-status">{online ? <><i/>Saved locally</> : <><WifiOff size={14}/>Offline · saved locally</>}</span><button className="icon-btn" aria-label="Open settings" onClick={() => go('Settings')}><Settings size={17}/></button></div>
         </header>
         <main>
-          <div className="page-heading">
+          <div className="page-heading" key={`heading-${page}`}>
             <div className="eyebrow">{page === 'Today' ? new Date(now).toLocaleDateString('en-IN', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata'}) : `YOUR PERSONAL OBSERVATORY / ${page.toUpperCase()}`}</div>
             <div className="heading-row">
               <div><h1>{title}</h1><p>{subtitle}</p></div>
@@ -90,7 +99,7 @@ export default function App() {
             {backup.share && <button className="button primary" onClick={() => void backup.share!()}><Share2 size={15}/>Send</button>}
             <button className="button" onClick={backup.now}><ArrowDownToLine size={15}/>Back up</button>
           </div>}
-          <Current/>
+          <div className="page-enter" key={`page-${page}`}><Current/></div>
           <footer><span><Activity size={13}/>A little clarity, every day.</span><span>Observatory <span className="version">v0.2 beta</span></span></footer>
         </main>
       </div>
@@ -99,10 +108,11 @@ export default function App() {
         <button className={ui.more ? 'selected' : ''} onClick={() => ui.setMore(!ui.more)}><MoreHorizontal size={21}/><span>More</span></button>
       </nav>
       {ui.more && <div className="more-menu">{(['Review', 'Goals', 'Activities', 'Projects & tags', 'Settings'] as Page[]).map(v => <button key={v} onClick={() => go(v)}>{v}<ArrowRight size={15}/></button>)}</div>}
-      {ui.toast && <div role="status" className="toast"><Check size={17}/>{ui.toast}</div>}
+      {ui.toast && <div role="status" className="toast" key={ui.toast}><Check size={17}/>{ui.toast}</div>}
       {ui.modal?.startsWith('plan:') ? <PlanDialog key={ui.modal} date={ui.modal.slice(5)}/> : ui.modal && <LogDialog key={ui.modal} modal={ui.modal as 'manual' | 'activity' | 'goal'}/>}
       {ui.detail && <SessionDetail session={ui.detail}/>}
       {ui.importPreview && importData && <ImportPreview data={importData}/>}
+      {ui.celebrate.n > 0 && <Celebration key={ui.celebrate.n} big={ui.celebrate.big}/>}
       {ui.miniWindow && <MiniTimer target={ui.miniWindow}/>}
       {ui.reasonSession && <LowReasonDialog key={ui.reasonSession.id} session={ui.reasonSession} onClose={ui.closeReason}/>}
     </div>
