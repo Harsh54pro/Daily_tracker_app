@@ -13,7 +13,7 @@ Installing gives it its own icon, opens it full-screen, makes the browser less l
 ## 3. Set yourself up (2 minutes)
 
 1. **Settings → Your workspace:** set your display name.
-2. **Projects & tags:** add the subjects, projects and broader aims you study for. You pick from these lists when starting a session.
+2. **Library:** organise what you work on as **Field › Subject › Topic** (for example *Finance › Fixed Income › Duration*). If you imported history, press **Build from my history** to add your past subjects and aims in one go, then create a few fields and tick subjects to move them in. Or skip this and create items as you go.
 3. **Goals:** set your daily and weekly focus targets (defaults: 5 h a day, 35 h a week).
 4. **Settings → Cloud sync:** if you use more than one device, sign in now. See [Cloud Sync and Devices](Cloud-Sync-and-Devices).
 
@@ -21,7 +21,7 @@ Installing gives it its own icon, opens it full-screen, makes the browser less l
 
 1. Open **Focus** (or press **Start focus** on Today).
 2. Choose **Open-ended focus** (runs until you finish) or **Pomodoro** (focus/break cycles).
-3. Pick the subject, project and aim; add tags or notes if you like.
+3. Under **What are you working on?** tap a suggestion, type a few letters, or browse the tree. The aim (**For**) fills in from the last time; tags and an intention are under **Tags and intention**.
 4. Press **Start session**.
 5. When you get distracted, press **Pause focus** (or **Space**) and, optionally, tap what pulled you away. Press **Resume focus** when you are back.
 6. Press **Finish** (or **Shift+F**) when you are done.

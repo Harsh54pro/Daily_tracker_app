@@ -29,7 +29,13 @@ Shortcuts are ignored while you are typing in a field or a dialog is open.
 
 ## Quick start
 
-When no session is running, Focus and Today show buttons for your most frequent recent setups (for example *Mathematics · AI Engineering · 12×*). One tap starts a session with that subject, project, aim, mode and Pomodoro lengths.
+When no session is running, Focus and Today show suggested topics, each with a reason (*Yesterday*, *Usually at this hour*, *Plan: 1.5h left*, *Next step saved*). One tap starts a session with the aim, tags, mode and Pomodoro lengths you used last time with it.
+
+## Picking what you work on
+
+**What are you working on?** shows up to five suggestions, a search box, and **Browse all** to drill down through Field › Subject › Topic. Typing a name that doesn't exist offers **Create**, where you choose its type and where it sits. Start stays disabled until something is picked.
+
+While a session runs, **Session details** shows what you're on and lets you write **Notes** and **Next time, start with…**. That next step is shown the next time you pick the same topic. Both can be edited later from the session in History, where **Move** also re-files a single session under another item.
 
 ## Mini timer (picture-in-picture)
 

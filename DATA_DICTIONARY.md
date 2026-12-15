@@ -39,7 +39,8 @@ Rules applied:
 
 ## Beta model
 
-- Session: UUID for new rows; deterministic `excel-sheet-row` for imports. Subject, project, aim, method, tags, notes, source, optional manual/historical duration estimates. Optional secondary marker.
+- Session: UUID for new rows; deterministic `excel-sheet-row` for imports. Subject, project, aim, method, tags, notes, source, optional manual/historical duration estimates. Optional secondary marker. New sessions also carry `nodeId` (the Library item worked on), `aimId`, `tagIds`, `intention` and `nextStep`; `subject`/`project`/`aim`/`tags` are still written as a text snapshot at the time, so analytics and CSV never depend on later renames. Older sessions have no ids and are matched to Library items by name when read; they are never rewritten.
+- Library node (`store.nodes`, sync kind `node`): `id`, `name`, `kind` (`field`, `subject`, `topic`, `project`, `aim`, `tag`), optional `parentId` (tree kinds only; one parent, max depth 6, no cycles), `status` (`active`/`archived`), optional `mergedInto` (pointer left by a merge), `createdAt`, `updatedAt`. Deleting is allowed only for unused nodes and writes a tombstone.
 - Timer event: absolute epoch milliseconds, destination state, transition type, optional distraction reason. Append-only state transitions; reason metadata can be updated on the current distraction.
 - Segments: reproducibly derived from consecutive events; never separately persisted as a competing source.
 - Goal: UUID, name, target hours, inclusive dates, optional subject, primary/secondary, creation timestamp.

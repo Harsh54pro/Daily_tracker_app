@@ -55,7 +55,7 @@ For local development put the same values in `.env.local` (git-ignored) as `VITE
 
 ## How sync works
 
-- Table `observatory_records`: one row per record, keyed by `(user_id, kind, id)`, with the record as JSON, the client edit time `updated_at`, and server time `synced_at`.
+- Table `observatory_records`: one row per record (kinds: session, plan, goal, reason, preferences, tombstone, node), keyed by `(user_id, kind, id)`, with the record as JSON, the client edit time `updated_at`, and server time `synced_at`.
 - Row Level Security: each signed-in user can read and write only their own rows; the `anon` role has no access.
 - A trigger ignores an update whose `updated_at` is older than the stored one, so a stale offline device can't overwrite a newer edit.
 - The client pulls rows changed since its last pull (with a short overlap), merges them with the backup rules, then pushes rows edited since they were last seen. A tombstone row records each deletion and removes the record's own row.
@@ -66,7 +66,7 @@ For local development put the same values in `.env.local` (git-ignored) as `VITE
 1. **Fork** the repository (or copy it) on GitHub.
 2. **Pages:** Settings → Pages → Source: **GitHub Actions**. Push to `main` once; the app is now live local-only at `https://<you>.github.io/<repo>/`.
 3. **Supabase (optional, free):** create a project, then
-   - SQL Editor → run `supabase/migrations/20261214000000_observatory_records.sql`;
+   - SQL Editor → run each file in `supabase/migrations/` in name order (`20261214000000_observatory_records.sql`, then `20261215000000_graph_nodes.sql`);
    - Authentication → URL Configuration → Site URL `https://<you>.github.io/<repo>/`, Redirect URLs `https://<you>.github.io/<repo>/**` and `http://127.0.0.1:5173/**`;
    - Settings → API Keys → copy the **publishable** key.
 4. Add repository variables `SUPABASE_URL` and `SUPABASE_ANON_KEY`, and push (or re-run the workflow).

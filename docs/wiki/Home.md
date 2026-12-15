@@ -31,7 +31,7 @@ It runs in any modern browser on a phone or computer, works offline, and can be 
 | **Analytics** | Daily hours, subjects, distraction patterns, low-productivity sessions, consistency calendar |
 | **Review** | One week at a time: targets, best and lowest day, plan vs actual, distractions, your reflection note |
 | **Goals** | Daily and weekly targets, dated goals with deadlines, a long-term simulator |
-| **Projects & tags** | The lists of subjects, projects and aims you pick from |
+| **Library** | Field › Subject › Topic tree with hours, your aims and tags; build it from history, move, merge, archive |
 | **Settings** | Cloud sync, backups, your name, appearance, low-productivity rules, exports, definitions |
 
 ## Sharing this app with someone else
