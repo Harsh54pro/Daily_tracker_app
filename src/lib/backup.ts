@@ -1,5 +1,6 @@
 import type {Goal, Session} from './engine'
 import {normalize, type Store} from './db'
+import {mergeNodeLists, validNode} from './graph'
 
 export interface Backup extends Partial<Store> {version: 1; exportedAt: string; device?: string}
 export interface MergeResult {store: Store; added: number; updated: number; removed: number}
@@ -13,6 +14,7 @@ export function isBackup(data: unknown): data is Backup {
     typeof s.id === 'string' && isDate(s.date) && Array.isArray(s.events) && Array.isArray(s.tags)
     && ['timer', 'manual', 'historical'].includes(s.source) && typeof s.subject === 'string' && typeof s.notes === 'string')
     && (d.goals === undefined || (Array.isArray(d.goals) && d.goals.every((g: Goal) => typeof g.id === 'string' && isDate(g.start) && isDate(g.end))))
+    && (d.nodes === undefined || (Array.isArray(d.nodes) && d.nodes.every(validNode)))
 }
 
 /** Most recent edit of a session (epoch ms); 0 for untouched historical rows. */
@@ -29,7 +31,8 @@ function mergeKeyed<T extends {updatedAt: number}>(a: Record<string, T>, b: Reco
  * Merge another device's backup into this device's store.
  * - Sessions and goals are combined by ID; for the same ID the more recently edited copy wins.
  * - Deletions (tombstones) from either side are honoured, so deleted records never come back.
- * - Plans and weekly reviews keep the newer entry per date.
+ * - Plans and weekly reviews keep the newer entry per date; graph nodes keep the newer edit per ID.
+ * - A backup without a graph leaves the local graph as it is.
  * - The local active timer and local preferences stay as they are; category lists are combined.
  */
 export function mergeBackup(local: Store, incoming: Backup): MergeResult {
@@ -58,6 +61,7 @@ export function mergeBackup(local: Store, incoming: Backup): MergeResult {
       goals: [...goals.values()],
       plans: mergeKeyed(local.plans, other.plans),
       reviews: mergeKeyed(local.reviews, other.reviews),
+      nodes: mergeNodeLists(local.nodes, other.nodes.filter(validNode), tombstones),
       importedAt: local.importedAt ?? other.importedAt,
       preferences: {...p, subjects: union(p.subjects, q.subjects), projects: union(p.projects, q.projects), aims: union(p.aims, q.aims)},
     },

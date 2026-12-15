@@ -94,7 +94,7 @@ export async function push(userId: string, rows: SyncRow[]) {
   // A deletion removes the record's own row; the tombstone row keeps other devices from bringing it back.
   const deleted = [...new Set(rows.filter(r => r.kind === 'tombstone').map(r => r.id))]
   for (let i = 0; i < deleted.length; i += 100) {
-    const {error} = await c.from(TABLE).delete().in('kind', ['session', 'goal']).in('id', deleted.slice(i, i + 100))
+    const {error} = await c.from(TABLE).delete().in('kind', ['session', 'goal', 'node']).in('id', deleted.slice(i, i + 100))
     if (error) throw error
   }
 }

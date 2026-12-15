@@ -291,7 +291,7 @@ export function useObservatory() {
   })
 
   function exportData(csv = false) {
-    if (csv) { saveFile(`observatory-${today}.csv`, sessionsCsv(store.sessions), 'text/csv'); notify('CSV downloaded'); return }
+    if (csv) { saveFile(`observatory-${today}.csv`, sessionsCsv(store.sessions, store.nodes), 'text/csv'); notify('CSV downloaded'); return }
     saveFile(`observatory-backup-${deviceLabel()}-${today}.json`, backupJson(store, deviceLabel()))
     update(s => ({...s, lastBackupAt: Date.now()}), true)
     notify('Backup downloaded. Keep it somewhere off this device.')

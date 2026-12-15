@@ -1,5 +1,6 @@
 import type {Session, Goal} from './engine'
 import {defaultLowRules, type LowProductivityRules} from './insights'
+import type {GraphNode} from './graph'
 
 export interface Preferences {
   /** Display name shown in the sidebar and profile. */
@@ -33,10 +34,12 @@ export interface Store {
   lastBackupAt?: number
   /** Last change to synced preferences (epoch ms); everything except the per-device theme. */
   prefsUpdatedAt?: number
+  /** Knowledge graph: fields, subjects, topics, projects, aims and tags. */
+  nodes: GraphNode[]
 }
 
 export const initial: Store = {
-  sessions: [], active: null, goals: [], plans: {}, reviews: {}, tombstones: {},
+  sessions: [], active: null, goals: [], plans: {}, reviews: {}, tombstones: {}, nodes: [],
   preferences: {
     name: 'Harsh Ranjan', daily: 5, weekly: 35, dark: false,
     subjects: ['Computer Science', 'Economics', 'Mathematics', 'Finance'],
@@ -55,6 +58,7 @@ export function normalize(value: Partial<Store> | null | undefined): Store {
     ...initial, ...value,
     sessions: value.sessions ?? [], goals: value.goals ?? [], active: value.active ?? null,
     plans: value.plans ?? {}, reviews: value.reviews ?? {}, tombstones: value.tombstones ?? {},
+    nodes: Array.isArray(value.nodes) ? value.nodes : [],
     preferences: {...initial.preferences, ...p, lowProductivity: {...defaultLowRules, ...p.lowProductivity}},
   }
 }
