@@ -2,8 +2,9 @@ import {createContext, useContext} from 'react'
 import type {Session, State} from '../lib/engine'
 import type {Store} from '../lib/db'
 import type {AutoBackupStatus} from '../lib/autoBackup'
+import type {GraphNode, NodeKind, Resolver} from '../lib/graph'
 
-export type Page = 'Today' | 'Focus' | 'Activities' | 'History' | 'Analytics' | 'Review' | 'Goals' | 'Projects & tags' | 'Settings'
+export type Page = 'Today' | 'Focus' | 'Activities' | 'History' | 'Analytics' | 'Review' | 'Goals' | 'Library' | 'Settings'
 /** `plan:<ISO date>` opens the day planner for that date. */
 export type Modal = 'manual' | 'activity' | 'goal' | `plan:${string}` | null
 export interface ImportData {
@@ -13,7 +14,8 @@ export interface ImportData {
 }
 /** Selections on the Focus page before a session starts. */
 export interface FocusDraft {
-  subject: string; project: string; aim: string; tags: string; notes: string
+  /** The tree node picked in "What are you working on?". */
+  nodeId?: string; aimId?: string; tagIds: string[]; intention: string
   mode: 'open' | 'pomodoro'; focusMinutes: number; breakMinutes: number; cycles: number
 }
 
@@ -33,7 +35,7 @@ export interface AppState {
   projects: string[]
   page: Page
   go: (p: Page) => void
-  notify: (message: string) => void
+  notify: (message: string, action?: {label: string; run: () => void}) => void
   error: string
   setError: (message: string) => void
   setModal: (m: Modal) => void
@@ -49,6 +51,13 @@ export interface AppState {
     lowOnly: boolean; setLowOnly: (v: boolean) => void
   }
   draft: FocusDraft
+  graph: {
+    resolver: Resolver
+    /** Apply a graph change; a message adds an Undo toast. Errors are shown and return false. */
+    edit: (fn: (nodes: GraphNode[]) => GraphNode[], message?: string) => boolean
+    /** Find or create a node (null if the name is invalid). */
+    add: (input: {name: string; kind: NodeKind; parentId?: string}) => GraphNode | null
+  }
   setDraft: (patch: Partial<FocusDraft>) => void
   startSession: (override?: Partial<FocusDraft>) => void
   changeState: (state: Exclude<State, 'CANCELLED'>, type?: string) => void

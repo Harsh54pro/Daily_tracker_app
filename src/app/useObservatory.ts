@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {daily, day, recover, totals, transition, type Session, type State} from '../lib/engine'
 import {initial, read, snapshot, write, type Store} from '../lib/db'
 import {needsLowReason} from '../lib/insights'
@@ -7,11 +7,12 @@ import {backupDue, backupJson, deviceLabel, isBackup, mergeBackup} from '../lib/
 import {applyRows, emptySyncState, markSeen, pendingRows, prefsChanged, type SyncState} from '../lib/sync'
 import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, arrivedFromLink, linkError, type CloudUser} from '../lib/cloud'
 import {readLocal, writeLocal} from '../lib/db'
+import {createNode, mergeNodeLists, resolveSnapshot, resolver, type GraphNode, type NodeKind} from '../lib/graph'
 import {chooseFolder, folderStatus, forgetFolder, resumeFolder, writeToFolder, type AutoBackupStatus} from '../lib/autoBackup'
 import {palette, type AppState, type CloudStatus, type FocusDraft, type ImportData, type Modal, type Page} from './context'
 
 /** Hash routing; a sign-in link's #access_token=… or #error=… lands on Settings. */
-const pageFromHash = (): Page => { const h = decodeURIComponent(location.hash.slice(1)); return h.includes('=') ? 'Settings' : (h as Page) || 'Today' }
+const pageFromHash = (): Page => { const h = decodeURIComponent(location.hash.slice(1)); return h.includes('=') ? 'Settings' : h === 'Projects & tags' ? 'Library' : (h as Page) || 'Today' }
 const typingTarget = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 interface DocumentPiP { requestWindow: (o: {width: number; height: number}) => Promise<Window> }
 const documentPiP = () => (window as unknown as {documentPictureInPicture?: DocumentPiP}).documentPictureInPicture
@@ -24,7 +25,8 @@ export function useObservatory() {
   const [now, setNow] = useState(Date.now())
   const [online, setOnline] = useState(navigator.onLine)
   const [error, setError] = useState('')
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<{text: string; action?: {label: string; run: () => void}; id: number} | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [celebrate, setCelebrate] = useState({n: 0, big: false})
   const [modal, setModal] = useState<Modal>(null)
   const [detail, setDetail] = useState<Session | null>(null)
@@ -40,7 +42,7 @@ export function useObservatory() {
   const [folder, setFolder] = useState<{status: AutoBackupStatus; name?: string}>({status: 'unsupported'})
   const [revision, setRevision] = useState(0)
   const [mini, setMini] = useState<Window | null>(null)
-  const [draft, setDraftState] = useState<FocusDraft>({subject: 'Computer Science', project: '', aim: 'AI Engineering', tags: '', notes: '', mode: 'open', focusMinutes: 25, breakMinutes: 5, cycles: 4})
+  const [draft, setDraftState] = useState<FocusDraft>({tagIds: [], intention: '', mode: 'open', focusMinutes: 25, breakMinutes: 5, cycles: 4})
   const current = useRef(store); current.current = store
   const writeQueue = useRef(Promise.resolve())
   const owner = useRef(false)
@@ -101,7 +103,11 @@ export function useObservatory() {
   useEffect(() => { document.documentElement.dataset.theme = store.preferences.dark ? 'dark' : 'light' }, [store.preferences.dark])
 
   function go(p: Page) { location.hash = encodeURIComponent(p); setPage(p); setMore(false) }
-  function notify(v: string) { setToast(v); setTimeout(() => setToast(''), 4000) }
+  function notify(text: string, action?: {label: string; run: () => void}) {
+    clearTimeout(toastTimer.current)
+    setToast({text, action, id: Date.now()})
+    toastTimer.current = setTimeout(() => setToast(null), action ? 7000 : 4000)
+  }
   /** Persist a mutation. `quiet` changes (backup bookkeeping) do not trigger another automatic backup. */
   function update(fn: (s: Store) => Store, quiet = false, fromSync = false) {
     if (!readyRef.current || !owner.current) { setError('Recording unavailable: close any other tracker tab, then refresh.'); return }
@@ -234,18 +240,47 @@ export function useObservatory() {
   const all = active ? [...store.sessions, active] : store.sessions
   const subjects = Array.from(new Set([...p.subjects, ...store.sessions.filter(s => !s.secondary).map(s => s.subject)])).sort()
   const aims = Array.from(new Set([...p.aims, ...store.sessions.map(s => s.aim).filter(Boolean)]))
+  const graphResolver = useMemo(() => resolver(store.nodes), [store.nodes])
+
+  /** Change the graph. With a message, a toast offers Undo, which restores the previous nodes as a new edit so it syncs. */
+  function editGraph(fn: (nodes: GraphNode[]) => GraphNode[], message?: string): boolean {
+    const before = current.current.nodes
+    let next: GraphNode[]
+    try { next = fn(before) } catch (e) { setError(e instanceof Error ? e.message : String(e)); return false }
+    update(s => ({...s, nodes: next}))
+    if (message) notify(message, {label: 'Undo', run: () => update(s => {
+      const prev = new Map(before.map(n => [n.id, n])), stamp = Date.now()
+      return {...s, nodes: s.nodes.map(n => { const old = prev.get(n.id); return old && JSON.stringify(old) !== JSON.stringify(n) ? {...old, updatedAt: stamp} : n })}
+    })})
+    return true
+  }
+  /** Find or create a node; returns it so a picker can select it straight away. */
+  function addNode(input: {name: string; kind: NodeKind; parentId?: string}): GraphNode | null {
+    try {
+      const r = createNode(current.current.nodes, input)
+      // New, or an archived one restored (newer edit time): fold it into the latest state.
+      if (r.nodes !== current.current.nodes) update(s => ({...s, nodes: mergeNodeLists(s.nodes, [r.node])}))
+      return r.node
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); return null }
+  }
 
   function startSession(override: Partial<FocusDraft> = {}) {
     if (active) { go('Focus'); return }
     const d = {...draft, ...override}
     if (Object.keys(override).length) setDraftState(d)
+    if (!d.nodeId) { go('Focus'); notify('Pick what you’re working on, then start.'); return }
+    // Plain-text snapshot of the path at this moment; later edits to the graph never change it.
+    const snap = resolveSnapshot(d.nodeId, d.aimId, d.tagIds, graphResolver.index)
+    const intention = d.intention.trim().slice(0, 200)
     const session: Session = {
-      id: crypto.randomUUID(), date: today, subject: d.subject, project: d.project, aim: d.aim,
+      id: crypto.randomUUID(), date: today, subject: snap.subject || 'General', project: snap.project, aim: snap.aim,
       method: d.mode === 'open' ? 'Open-ended focus' : 'Pomodoro',
-      tags: d.tags.split(',').map(v => v.trim()).filter(Boolean), notes: d.notes, source: 'timer',
+      tags: snap.tags, notes: '', source: 'timer', nodeId: d.nodeId,
+      ...(d.aimId && snap.aim ? {aimId: d.aimId} : {}), ...(d.tagIds.length ? {tagIds: d.tagIds} : {}), ...(intention ? {intention} : {}),
       events: [{at: Date.now(), state: 'FOCUSING', type: 'SESSION_STARTED'}], cycle: 1,
       ...(d.mode === 'pomodoro' ? {config: {focus: d.focusMinutes * 60, rest: d.breakMinutes * 60, cycles: d.cycles}} : {}),
     }
+    setDraftState(x => ({...x, intention: ''}))
     update(s => ({...s, active: session}))
     go('Focus')
   }
@@ -339,6 +374,7 @@ export function useObservatory() {
     importData, setImportPreview,
     filters: {search, setSearch, subject: subjectFilter, setSubject: setSubjectFilter, date: dateFilter, setDate: setDateFilter, lowOnly, setLowOnly},
     draft, setDraft: patch => setDraftState(d => ({...d, ...patch})),
+    graph: {resolver: graphResolver, edit: editGraph, add: addNode},
     startSession, changeState, exportData, deleteRecord,
     backup: {
       lastAt: store.lastBackupAt, due: backupDue(store, now) && !syncedRecently,
@@ -364,5 +400,5 @@ export function useObservatory() {
   // Keep the detail dialog in step with edits (e.g. a reason added after opening it).
   const liveDetail = detail ? store.sessions.find(s => s.id === detail.id) ?? detail : null
   const reasonSession = reasonFor ? store.sessions.find(s => s.id === reasonFor) ?? null : null
-  return {app, ui: {toast, celebrate, modal, detail: liveDetail, reasonSession, closeReason: () => setReasonFor(null), importPreview, more, setMore, miniWindow: mini}}
+  return {app, ui: {toast, dismissToast: () => setToast(null), celebrate, modal, detail: liveDetail, reasonSession, closeReason: () => setReasonFor(null), importPreview, more, setMore, miniWindow: mini}}
 }

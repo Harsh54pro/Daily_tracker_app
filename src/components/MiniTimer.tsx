@@ -27,7 +27,7 @@ button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
 
 /** Always-on-top mini timer rendered into a Document Picture-in-Picture window. */
 export function MiniTimer({target}: {target: Window}) {
-  const {active, now, store, draft, changeState, startSession} = useApp()
+  const {active, now, store, draft, changeState, startSession, graph} = useApp()
   const d = timerDisplay(active, now)
   const state = active?.events.at(-1)?.state
   useEffect(() => {
@@ -45,7 +45,7 @@ export function MiniTimer({target}: {target: Window}) {
   return createPortal(<>
     <div className="state" role="status"><i/>{d.label}</div>
     <div className="clock">{d.clock}</div>
-    <div className="meta">{active ? `${active.subject}${active.config ? ` · cycle ${active.cycle} of ${active.config.cycles}` : ''} · ${duration(t?.distraction ?? 0)} distracted` : `${draft.subject} · ${draft.mode === 'pomodoro' ? `Pomodoro ${draft.focusMinutes}/${draft.breakMinutes}` : 'Open-ended focus'}`}</div>
+    <div className="meta">{active ? `${active.subject}${active.config ? ` · cycle ${active.cycle} of ${active.config.cycles}` : ''} · ${duration(t?.distraction ?? 0)} distracted` : `${(draft.nodeId && graph.resolver.index.get(draft.nodeId)?.name) || 'Nothing picked yet'} · ${draft.mode === 'pomodoro' ? `Pomodoro ${draft.focusMinutes}/${draft.breakMinutes}` : 'Open-ended focus'}`}</div>
     <div className="buttons">
       {active ? <>
         <button className="primary" onClick={() => changeState(state === 'FOCUSING' ? 'DISTRACTED' : 'FOCUSING', state === 'SCHEDULED_BREAK' ? 'BREAK_SKIPPED' : undefined)}>{state === 'FOCUSING' ? 'Pause' : state === 'SCHEDULED_BREAK' ? 'Skip break' : 'Resume'}</button>

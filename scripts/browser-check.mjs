@@ -46,7 +46,7 @@ try{
  }else check(await reasonDialog.count()===0,'Productive session does not prompt for a reason')
  check((await page.locator('.sidebar').innerText()).includes('Harsh'),'Workspace shows the configured name')
  await page.screenshot({path:'private/screenshots/today.png',fullPage:true})
- for(const name of ['History','Activities','Review','Goals','Projects & tags','Settings','Analytics']){await page.locator('.sidebar').getByRole('button',{name,exact:name!=='Settings'}).click();await page.waitForTimeout(80);check((await page.locator('main h1').textContent()).length>0,`${name} screen renders`)}
+ for(const name of ['History','Activities','Review','Goals','Library','Settings','Analytics']){await page.locator('.sidebar').getByRole('button',{name,exact:name!=='Settings'}).click();await page.waitForTimeout(80);check((await page.locator('main h1').textContent()).length>0,`${name} screen renders`)}
  check(await page.evaluate(()=>[...document.fonts].some(f=>f.family.includes('DM Sans'))),'Fonts are bundled locally')
  check(!(await page.content()).includes('fonts.googleapis.com'),'No remote font request')
  await page.getByRole('combobox',{name:'Date range'}).selectOption('all')

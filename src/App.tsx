@@ -1,4 +1,4 @@
-import {Activity, AlertTriangle, ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronRight, ClipboardCheck, DatabaseBackup, Focus, FolderKanban, History, LayoutDashboard, Leaf, Moon, MoreHorizontal, PictureInPicture2, Play, Plus, Settings, Share2, ShieldCheck, Sun, Target, WifiOff, X} from 'lucide-react'
+import {Activity, AlertTriangle, ArrowDownToLine, ArrowRight, BarChart3, Check, ChevronRight, ClipboardCheck, DatabaseBackup, Focus, Network, History, LayoutDashboard, Leaf, Moon, MoreHorizontal, PictureInPicture2, Play, Plus, Settings, Share2, ShieldCheck, Sun, Target, WifiOff, X} from 'lucide-react'
 import type {ComponentType} from 'react'
 import {flushSync} from 'react-dom'
 import {duration, totals} from './lib/engine'
@@ -10,7 +10,7 @@ import {ActivitiesPage} from './features/activities/ActivitiesPage'
 import {HistoryPage} from './features/history/HistoryPage'
 import {AnalyticsPage} from './features/analytics/AnalyticsPage'
 import {GoalsPage} from './features/goals/GoalsPage'
-import {ProjectsPage} from './features/projects/ProjectsPage'
+import {LibraryPage} from './features/projects/LibraryPage'
 import {SettingsPage} from './features/settings/SettingsPage'
 import {LogDialog} from './features/dialogs/LogDialog'
 import {LowReasonDialog} from './features/dialogs/LowReasonDialog'
@@ -23,7 +23,7 @@ import {Celebration} from './components/motion'
 import {backupAgeText} from './components/BackupAge'
 import {syncStatusText} from './features/settings/CloudPanel'
 
-const nav = [{name: 'Today', icon: LayoutDashboard}, {name: 'Focus', icon: Focus}, {name: 'Activities', icon: Leaf}, {name: 'History', icon: History}, {name: 'Analytics', icon: BarChart3}, {name: 'Review', icon: ClipboardCheck}, {name: 'Goals', icon: Target}, {name: 'Projects & tags', icon: FolderKanban}] as const
+const nav = [{name: 'Today', icon: LayoutDashboard}, {name: 'Focus', icon: Focus}, {name: 'Activities', icon: Leaf}, {name: 'History', icon: History}, {name: 'Analytics', icon: BarChart3}, {name: 'Review', icon: ClipboardCheck}, {name: 'Goals', icon: Target}, {name: 'Library', icon: Network}] as const
 
 const headings: Record<Page, [string, string]> = {
   'Today': ['A little more intentional.', 'A clear view of your time, your focus, and what comes next.'],
@@ -33,7 +33,7 @@ const headings: Record<Page, [string, string]> = {
   'Review': ['Look back to plan ahead.', 'One week at a time: what you planned, what happened, and what to change.'],
   'Goals': ['Give your time a direction.', 'Small, deliberate steps. A record you can look back on.'],
   'Activities': ['Progress beyond the desk.', 'Small, deliberate steps. A record you can look back on.'],
-  'Projects & tags': ['A place for every pursuit.', 'Small, deliberate steps. A record you can look back on.'],
+  'Library': ['Everything you work on, in one place.', 'Fields, subjects and topics; the aims they serve; your tags.'],
   'Settings': ['Make it your own.', 'Your preferences, your records, and a way to take them with you.'],
 }
 
@@ -48,7 +48,7 @@ export default function App() {
   const state = active?.events.at(-1)?.state, at = active ? totals(active, now) : null
   const pages: Record<Page, ComponentType> = {
     'Today': TodayPage, 'Focus': FocusPage, 'Activities': ActivitiesPage, 'History': HistoryPage,
-    'Analytics': AnalyticsPage, 'Review': ReviewPage, 'Goals': GoalsPage, 'Projects & tags': ProjectsPage, 'Settings': SettingsPage,
+    'Analytics': AnalyticsPage, 'Review': ReviewPage, 'Goals': GoalsPage, 'Library': LibraryPage, 'Settings': SettingsPage,
   }
   const Current = pages[page] ?? TodayPage
   const [title, subtitle] = headings[page] ?? headings.Today
@@ -107,8 +107,8 @@ export default function App() {
         {nav.filter(n => ['Today', 'Focus', 'Analytics', 'History'].includes(n.name)).map(n => <button key={n.name} className={page === n.name ? 'selected' : ''} onClick={() => go(n.name)}><n.icon size={21}/><span>{n.name}</span></button>)}
         <button className={ui.more ? 'selected' : ''} onClick={() => ui.setMore(!ui.more)}><MoreHorizontal size={21}/><span>More</span></button>
       </nav>
-      {ui.more && <div className="more-menu">{(['Review', 'Goals', 'Activities', 'Projects & tags', 'Settings'] as Page[]).map(v => <button key={v} onClick={() => go(v)}>{v}<ArrowRight size={15}/></button>)}</div>}
-      {ui.toast && <div role="status" className="toast" key={ui.toast}><Check size={17}/>{ui.toast}</div>}
+      {ui.more && <div className="more-menu">{(['Review', 'Goals', 'Activities', 'Library', 'Settings'] as Page[]).map(v => <button key={v} onClick={() => go(v)}>{v}<ArrowRight size={15}/></button>)}</div>}
+      {ui.toast && <div role="status" className="toast" key={ui.toast.id}><Check size={17}/><span>{ui.toast.text}</span>{ui.toast.action && <button className="toast-action" onClick={() => { ui.toast!.action!.run(); ui.dismissToast() }}>{ui.toast.action.label}</button>}</div>}
       {ui.modal?.startsWith('plan:') ? <PlanDialog key={ui.modal} date={ui.modal.slice(5)}/> : ui.modal && <LogDialog key={ui.modal} modal={ui.modal as 'manual' | 'activity' | 'goal'}/>}
       {ui.detail && <SessionDetail session={ui.detail}/>}
       {ui.importPreview && importData && <ImportPreview data={importData}/>}
