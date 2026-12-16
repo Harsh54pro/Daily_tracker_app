@@ -6,6 +6,7 @@ import {canShareFiles, saveFile, sessionsCsv, shareFile} from '../lib/exporters'
 import {backupDue, backupJson, deviceLabel, isBackup, mergeBackup} from '../lib/backup'
 import {applyRows, emptySyncState, markSeen, pendingRows, prefsChanged, type SyncState} from '../lib/sync'
 import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, arrivedFromLink, linkError, type CloudUser} from '../lib/cloud'
+import {errorText} from '../lib/errors'
 import {readLocal, writeLocal} from '../lib/db'
 import {createNode, mergeNodeLists, resolveSnapshot, resolver, type GraphNode, type NodeKind} from '../lib/graph'
 import {chooseFolder, folderStatus, forgetFolder, resumeFolder, writeToFolder, type AutoBackupStatus} from '../lib/autoBackup'
@@ -204,13 +205,16 @@ export function useObservatory() {
         if (rows.length && applyRows(current.current, rows).changed) update(s => applyRows(s, rows).store, false, true)
         state = markSeen({...state, pulledAt: last}, rows)
         await writeLocal(key, state)
+        // Library rows go last and separately: if the server rejects them (an older database), sessions and the rest still sync.
         const pending = pendingRows(current.current, state)
-        if (pending.length) { await push(user.id, pending); state = markSeen(state, pending) }
+        const rest = pending.filter(r => r.kind !== 'node'), nodeRows = pending.filter(r => r.kind === 'node')
+        if (rest.length) { await push(user.id, rest); state = markSeen(state, rest); await writeLocal(key, state) }
+        if (nodeRows.length) { await push(user.id, nodeRows); state = markSeen(state, nodeRows) }
         state = {...state, syncedAt: Date.now()}
         await writeLocal(key, state)
         if (userRef.current?.id === user.id) setCloud(c => ({...c, status: 'synced', lastSyncAt: state.syncedAt, message: undefined}))
       } catch (e) {
-        setCloud(c => ({...c, status: navigator.onLine ? 'error' : 'offline', message: e instanceof Error ? e.message : String(e)}))
+        setCloud(c => ({...c, status: navigator.onLine ? 'error' : 'offline', message: errorText(e)}))
       }
     })()
     syncJob.current = job
