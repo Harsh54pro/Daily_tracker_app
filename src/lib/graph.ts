@@ -2,10 +2,12 @@ import {totals, type Session} from './engine'
 
 /**
  * Knowledge graph of what you study.
- * - A tree of Field › Subject › Topic (Projects may sit anywhere in it). Each node has at most one parent,
- *   so totals roll up without double counting.
+ * - A tree of Field › Subject › Topic. Fields and subjects are areas you file things in; you work on a Topic
+ *   or a Project, so only those can be picked for a session (`sessionKinds`).
+ * - A Project can belong to several areas at once (its `parentId` plus `alsoIn`): its time counts fully in
+ *   each area and everything above them, every ancestor once (`ancestorsOf`).
  * - Aims (what the work is for: an exam, an internship) and tags sit beside the tree. A session picks one
- *   tree node, optionally one aim, and any tags.
+ *   topic or project, optionally one aim, and any tags.
  * Sessions keep plain-text snapshots (subject / project / aim / tags) written when they start, so renaming,
  * moving, merging or archiving a node never changes past sessions or the existing analytics.
  */
@@ -14,6 +16,9 @@ export const treeKinds = ['field', 'subject', 'topic', 'project'] as const
 export type TreeKind = typeof treeKinds[number]
 export const kindLabel: Record<NodeKind, string> = {field: 'Field', subject: 'Subject', topic: 'Topic', project: 'Project', aim: 'Aim', tag: 'Tag'}
 export const allKinds: NodeKind[] = [...treeKinds, 'aim', 'tag']
+/** What a session can be recorded on. You study a topic or work on a project, never a whole field or subject. */
+export const sessionKinds = ['topic', 'project'] as const
+export const isSessionKind = (k: NodeKind | undefined) => k === 'topic' || k === 'project'
 
 export interface GraphNode {
   id: string
@@ -21,6 +26,8 @@ export interface GraphNode {
   kind: NodeKind
   /** Tree kinds only. */
   parentId?: string
+  /** Projects only: further areas the project belongs to, besides `parentId`. */
+  alsoIn?: string[]
   status: 'active' | 'archived'
   /** Set when this node was merged into another; sessions recorded on it count toward that node. */
   mergedInto?: string
@@ -58,15 +65,37 @@ export function pathOf(id: string | undefined, index: NodeIndex): GraphNode[] {
 }
 export const pathText = (id: string | undefined, index: NodeIndex, sep = ' › ') => pathOf(id, index).map(n => n.name).join(sep)
 
-/** Active children of a node (or the roots when `parentId` is undefined), A–Z. */
-export function children(parentId: string | undefined, nodes: GraphNode[]): GraphNode[] {
-  return nodes.filter(n => live(n) && isTreeKind(n.kind) && (n.parentId ?? undefined) === parentId).sort((a, b) => a.name.localeCompare(b.name))
+/** Every area a node sits in: its parent and, for a project, each linked area. */
+export const parentsOf = (n: GraphNode): string[] =>
+  !isTreeKind(n.kind) ? [] : [...new Set([n.parentId, ...(n.kind === 'project' ? n.alsoIn ?? [] : [])].filter((x): x is string => !!x))]
+
+/** True when `n` sits directly in `parentId` (or at the top level when undefined), counting a project's links. */
+export const isChildOf = (n: GraphNode, parentId: string | undefined) => parentId === undefined ? !n.parentId : parentsOf(n).includes(parentId)
+
+/**
+ * The node and every node above it through all parents and project links, each once (cycle- and merge-safe).
+ * Hours roll up along this, so a project in two areas adds to both, and to a field above both only once.
+ */
+export function ancestorsOf(id: string | undefined, index: NodeIndex): GraphNode[] {
+  const out: GraphNode[] = [], seen = new Set<string>(), queue = [canonical(id, index)]
+  while (queue.length && out.length < 200) {
+    const n = queue.shift()
+    if (!n || seen.has(n.id)) continue
+    seen.add(n.id); out.push(n)
+    for (const p of parentsOf(n)) queue.push(canonical(p, index))
+  }
+  return out
 }
 
-/** Every node under `id` in the tree (not including it). */
+/** Active children of a node (or the roots when `parentId` is undefined), A–Z. A linked project appears in each of its areas. */
+export function children(parentId: string | undefined, nodes: GraphNode[]): GraphNode[] {
+  return nodes.filter(n => live(n) && isTreeKind(n.kind) && isChildOf(n, parentId)).sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Every node under `id` in the tree (not including it), through project links too. */
 export function descendants(id: string, nodes: GraphNode[]): Set<string> {
   const byParent = new Map<string, string[]>()
-  for (const n of nodes) if (n.parentId && isTreeKind(n.kind)) byParent.set(n.parentId, [...(byParent.get(n.parentId) ?? []), n.id])
+  for (const n of nodes) for (const p of parentsOf(n)) byParent.set(p, [...(byParent.get(p) ?? []), n.id])
   const out = new Set<string>(), stack = [...(byParent.get(id) ?? [])]
   while (stack.length) { const c = stack.pop()!; if (out.has(c) || c === id) continue; out.add(c); stack.push(...(byParent.get(c) ?? [])) }
   return out
@@ -75,7 +104,7 @@ export function descendants(id: string, nodes: GraphNode[]): Set<string> {
 /** True when putting `nodeId` under `parentId` would make it its own ancestor. */
 export function wouldCreateCycle(nodeId: string, parentId: string | undefined, index: NodeIndex): boolean {
   if (!parentId) return false
-  return parentId === nodeId || pathOf(parentId, index).some(n => n.id === nodeId)
+  return parentId === nodeId || ancestorsOf(parentId, index).some(n => n.id === nodeId)
 }
 
 export interface Snapshot {subject: string; project: string; aim: string; tags: string[]}
@@ -130,6 +159,8 @@ export function duplicateGroups(nodes: GraphNode[]): GraphNode[][] {
   return [...groups.values()].filter(g => g.length > 1)
 }
 
+const TOPIC_NEEDS_PARENT = 'A topic goes inside a field, subject, topic or project. Choose where it belongs.'
+
 function checkParent(parentId: string | undefined, index: NodeIndex) {
   if (!parentId) return
   const p = canonical(parentId, index)
@@ -143,6 +174,7 @@ export interface CreateResult {nodes: GraphNode[]; node: GraphNode; created: boo
 export function createNode(nodes: GraphNode[], input: {name: string; kind: NodeKind; parentId?: string; id?: string}, now = Date.now()): CreateResult {
   const name = cleanName(input.name), index = indexNodes(nodes)
   const parentId = isTreeKind(input.kind) ? canonical(input.parentId, index)?.id : undefined
+  if (input.kind === 'topic' && !parentId) throw new Error(TOPIC_NEEDS_PARENT)
   checkParent(parentId, index)
   const dup = findDuplicate(nodes, name, input.kind, parentId)
   if (dup) {
@@ -169,7 +201,32 @@ export function renameNode(nodes: GraphNode[], id: string, name: string, now = D
 export function setKind(nodes: GraphNode[], id: string, kind: NodeKind, now = Date.now()): GraphNode[] {
   const n = indexNodes(nodes).get(id)
   if (!n || !isTreeKind(n.kind) || !isTreeKind(kind)) throw new Error('Only fields, subjects, topics and projects can change type.')
-  return patchNode(nodes, id, {kind}, now)
+  if (kind === 'topic' && !n.parentId) throw new Error(TOPIC_NEEDS_PARENT)
+  if (kind === 'project' || !n.alsoIn?.length) return patchNode(nodes, id, {kind}, now)
+  // Only projects belong to several areas; anything else keeps just its main one.
+  const {alsoIn: _links, ...rest} = n
+  return nodes.map(x => x.id === id ? {...rest, kind, updatedAt: now} : x)
+}
+
+/** Add another area (field, subject or topic) a project belongs to. A project without an area gets this as its first. */
+export function linkProject(nodes: GraphNode[], projectId: string, areaId: string, now = Date.now()): GraphNode[] {
+  const index = indexNodes(nodes), p = index.get(projectId), area = canonical(areaId, index)
+  if (!p || p.kind !== 'project') throw new Error('Only projects can belong to several areas.')
+  if (!area || !isTreeKind(area.kind)) throw new Error('Pick a field, subject or topic.')
+  if (parentsOf(p).includes(area.id)) return nodes
+  if (wouldCreateCycle(p.id, area.id, index)) throw new Error(`“${area.name}” is inside “${p.name}”.`)
+  checkParent(area.id, index)
+  return nodes.map(x => x.id !== p.id ? x : p.parentId ? {...p, alsoIn: [...(p.alsoIn ?? []), area.id], updatedAt: now} : {...p, parentId: area.id, updatedAt: now})
+}
+
+/** Take a project out of one of its areas. If that was its main area, the next linked one takes over. */
+export function unlinkProject(nodes: GraphNode[], projectId: string, areaId: string, now = Date.now()): GraphNode[] {
+  const p = indexNodes(nodes).get(projectId)
+  if (!p || p.kind !== 'project') return nodes
+  const rest = (p.alsoIn ?? []).filter(id => id !== areaId)
+  const {parentId: _p, alsoIn: _a, ...base} = p
+  const main = p.parentId === areaId ? rest.shift() : p.parentId
+  return nodes.map(x => x.id !== p.id ? x : {...base, ...(main ? {parentId: main} : {}), ...(rest.length ? {alsoIn: rest} : {}), updatedAt: now})
 }
 
 /** Put a tree node under another (or at the top level when `parentId` is undefined). */
@@ -177,11 +234,13 @@ export function moveNode(nodes: GraphNode[], id: string, parentId: string | unde
   const index = indexNodes(nodes), n = index.get(id)
   if (!n || !isTreeKind(n.kind)) throw new Error('Only fields, subjects, topics and projects can be moved.')
   const target = canonical(parentId, index)?.id
+  if (n.kind === 'topic' && !target) throw new Error(TOPIC_NEEDS_PARENT)
   if (wouldCreateCycle(id, target, index)) throw new Error('Something cannot go inside itself.')
   checkParent(target, index)
   if (findDuplicate(nodes, n.name, n.kind, target, id)) throw new Error(`There is already a “${n.name}” there. Merge them instead.`)
-  const {parentId: _old, ...rest} = n
-  return nodes.map(x => x.id === id ? {...rest, ...(target ? {parentId: target} : {}), updatedAt: now} : x)
+  const {parentId: _old, alsoIn, ...rest} = n
+  const links = (alsoIn ?? []).filter(x => x !== target)
+  return nodes.map(x => x.id === id ? {...rest, ...(target ? {parentId: target} : {}), ...(links.length ? {alsoIn: links} : {}), updatedAt: now} : x)
 }
 
 export const archiveNode = (nodes: GraphNode[], id: string, now = Date.now()) => patchNode(nodes, id, {status: 'archived'}, now)
@@ -196,8 +255,14 @@ export function mergeNodes(nodes: GraphNode[], removeId: string, keepId: string,
   if (!a || !b || a.id === b.id) throw new Error('Choose two different items to merge.')
   if (isTreeKind(a.kind) !== isTreeKind(b.kind) || (!isTreeKind(a.kind) && a.kind !== b.kind)) throw new Error('Only items of the same kind can be merged.')
   if (descendants(a.id, nodes).has(b.id)) throw new Error(`“${b.name}” is inside “${a.name}”. Move it out first.`)
-  return nodes.map(n => n.id === a.id ? {...n, status: 'archived', mergedInto: b.id, updatedAt: now}
-    : n.parentId === a.id && isTreeKind(n.kind) ? {...n, parentId: b.id, updatedAt: now} : n)
+  return nodes.map(n => {
+    if (n.id === a.id) return {...n, status: 'archived', mergedInto: b.id, updatedAt: now}
+    if (!isTreeKind(n.kind) || !parentsOf(n).includes(a.id)) return n
+    const parentId = n.parentId === a.id ? b.id : n.parentId
+    const links = [...new Set((n.alsoIn ?? []).map(x => x === a.id ? b.id : x))].filter(x => x !== parentId && x !== n.id)
+    const {alsoIn: _l, ...rest} = n
+    return {...rest, ...(parentId ? {parentId} : {}), ...(links.length ? {alsoIn: links} : {}), updatedAt: now}
+  })
 }
 
 /** Remove an unused node; its children move up to its parent. Returns the id to record as deleted. */
@@ -205,7 +270,9 @@ export function deleteNode(nodes: GraphNode[], id: string, used: boolean, now = 
   if (used) throw new Error('Sessions are recorded on this. Archive it instead, so their history stays intact.')
   const n = indexNodes(nodes).get(id)
   if (!n) return nodes
-  return nodes.filter(x => x.id !== id).map(x => x.parentId === id ? (n.parentId ? {...x, parentId: n.parentId, updatedAt: now} : (({parentId: _p, ...r}) => ({...r, updatedAt: now}))(x)) : x)
+  return nodes.filter(x => x.id !== id)
+    .map(x => x.alsoIn?.includes(id) ? (({alsoIn, ...r}) => { const links = alsoIn!.filter(l => l !== id); return {...r, ...(links.length ? {alsoIn: links} : {}), updatedAt: now} })(x) : x)
+    .map(x => x.parentId === id ? (n.parentId ? {...x, parentId: n.parentId, updatedAt: now} : (({parentId: _p, ...r}) => ({...r, updatedAt: now}))(x)) : x)
 }
 
 /** Maps plain-text names on older sessions to nodes, so history counts toward the graph without being edited. */
@@ -253,7 +320,7 @@ export function rollup(sessions: Session[], nodes: GraphNode[], r: Resolver = re
     const focus = totals(s).focus ?? 0, node = sessionNode(s, r)
     if (node) {
       const own = at(node); own.own += focus; own.sessions++
-      for (const n of pathOf(node, r.index)) { const u = at(n.id); u.total += focus; u.totalSessions++ }
+      for (const n of ancestorsOf(node, r.index)) { const u = at(n.id); u.total += focus; u.totalSessions++ }
     }
     for (const id of [sessionAim(s, r), ...sessionTags(s, r)]) if (id) { const u = at(id); u.own += focus; u.total += focus; u.sessions++; u.totalSessions++ }
   }
@@ -325,6 +392,7 @@ export function validNode(v: unknown): v is GraphNode {
   return isObj(v) && typeof v.id === 'string' && v.id.length > 0 && v.id.length <= 200 && typeof v.name === 'string' && v.name.length > 0
     && allKinds.includes(v.kind as NodeKind) && (v.status === 'active' || v.status === 'archived') && Number.isFinite(v.updatedAt)
     && (v.parentId === undefined || typeof v.parentId === 'string') && (v.mergedInto === undefined || typeof v.mergedInto === 'string')
+    && (v.alsoIn === undefined || (Array.isArray(v.alsoIn) && v.alsoIn.every(x => typeof x === 'string')))
 }
 
 /** Combine two node lists by ID; the newer edit wins. Deleted IDs are dropped. */

@@ -5,6 +5,7 @@ import {timerDisplay} from '../../components/timerDisplay'
 import {ChipPicker, NodePath, NodePicker} from '../../components/NodePicker'
 import {useSuggestions} from '../../app/useSuggestions'
 import {tagsUsedWith, type Suggestion} from '../../lib/suggest'
+import {canonical, isSessionKind} from '../../lib/graph'
 import {useApp} from '../../app/context'
 import {Field, Panel} from '../../components/ui'
 import {Timeline} from '../../components/charts'
@@ -15,7 +16,9 @@ export function FocusPage() {
   const {active, now, ready, draft, setDraft, store, graph, update, startSession, changeState, mini} = useApp()
   const {top, forNode, aims} = useSuggestions()
   const [changing, setChanging] = useState(false)
-  const picked = draft.nodeId ? graph.resolver.index.get(draft.nodeId) : undefined
+  // Only a topic or project counts as picked; a field or subject left over from before must be replaced.
+  const pickedNode = draft.nodeId ? canonical(draft.nodeId, graph.resolver.index) : undefined
+  const picked = pickedNode && isSessionKind(pickedNode.kind) && pickedNode.status === 'active' ? pickedNode : undefined
   const lastNext = picked ? forNode(picked.id)?.nextStep : undefined
   /** Select a node; a suggestion brings the aim, tags and timer setup used last time. */
   function choose(id: string, s?: Suggestion) {

@@ -1,6 +1,6 @@
 import {totals, type Session} from './engine'
 import type {DayPlan} from './db'
-import {canonical, isTreeKind, resolveSnapshot, sessionAim, sessionNode, sessionTags, type GraphNode, type Resolver, resolver as makeResolver} from './graph'
+import {canonical, isSessionKind, resolveSnapshot, sessionAim, sessionNode, sessionTags, type GraphNode, type Resolver, resolver as makeResolver} from './graph'
 
 /** What to start next, with the setup used last time so one tap can start it. */
 export interface Suggestion {
@@ -39,7 +39,8 @@ export function suggest(sessions: Session[], nodes: GraphNode[], now: number, pl
   for (const s of sessions) {
     if (s.secondary) continue
     const id = sessionNode(s, r), n = canonical(id, r.index)
-    if (!id || !n || n.status !== 'active' || !isTreeKind(n.kind)) continue
+    // Only topics and projects are offered: older sessions recorded on a whole subject don't become suggestions.
+    if (!id || !n || n.status !== 'active' || !isSessionKind(n.kind)) continue
     const at = startedAt(s), timed = !!(s.events.length || s.start)
     let a = acc.get(id)
     if (!a) acc.set(id, a = {last: 0, lastSession: s, uses: 0, recent: 0, nearHour: 0, sameDay: 0, timed: 0, aims: new Map()})
@@ -88,7 +89,7 @@ export function suggest(sessions: Session[], nodes: GraphNode[], now: number, pl
   }
   if (!out.length) {
     // Cold start: the newest nodes, so a freshly built graph is still one tap away.
-    return nodes.filter(n => n.status === 'active' && !n.mergedInto && isTreeKind(n.kind))
+    return nodes.filter(n => n.status === 'active' && !n.mergedInto && isSessionKind(n.kind))
       .sort((a, b) => b.createdAt - a.createdAt || a.name.localeCompare(b.name)).slice(0, limit)
       .map(n => ({nodeId: n.id, score: 0, reasons: ['New'], tagIds: [], mode: 'open', focusMinutes: 25, breakMinutes: 5, cycles: 4, uses: 0}))
   }

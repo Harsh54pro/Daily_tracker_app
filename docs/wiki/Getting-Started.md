@@ -13,7 +13,7 @@ Installing gives it its own icon, opens it full-screen, makes the browser less l
 ## 3. Set yourself up (2 minutes)
 
 1. **Settings → Your workspace:** set your display name.
-2. **Library:** organise what you work on as **Field › Subject › Topic** (for example *Finance › Fixed Income › Duration*). If you imported history, press **Build from my history** to add your past subjects and aims in one go, then create a few fields and tick subjects to move them in. Or skip this and create items as you go.
+2. **Library:** organise what you work on as **Field › Subject › Topic** (for example *Finance › Fixed Income › Duration*). Sessions are recorded on a topic or a project. A project can belong to several areas (**⋯ → Areas**), and its hours count fully in each. If you imported history, press **Build from my history** to add your past subjects and aims in one go, then create a few fields and tick subjects to move them in. Or skip this and create items as you go.
 3. **Goals:** set your daily and weekly focus targets (defaults: 5 h a day, 35 h a week).
 4. **Settings → Cloud sync:** if you use more than one device, sign in now. See [Cloud Sync and Devices](Cloud-Sync-and-Devices).
 

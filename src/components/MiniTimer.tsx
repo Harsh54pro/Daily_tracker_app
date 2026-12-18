@@ -1,6 +1,7 @@
 import {useEffect} from 'react'
 import {createPortal} from 'react-dom'
 import {duration, totals} from '../lib/engine'
+import {isSessionKind} from '../lib/graph'
 import {useApp} from '../app/context'
 import {timerDisplay} from './timerDisplay'
 import dmSans from '../assets/fonts/dm-sans-latin-wght-normal.woff2?url'
@@ -45,7 +46,7 @@ export function MiniTimer({target}: {target: Window}) {
   return createPortal(<>
     <div className="state" role="status"><i/>{d.label}</div>
     <div className="clock">{d.clock}</div>
-    <div className="meta">{active ? `${active.subject}${active.config ? ` · cycle ${active.cycle} of ${active.config.cycles}` : ''} · ${duration(t?.distraction ?? 0)} distracted` : `${(draft.nodeId && graph.resolver.index.get(draft.nodeId)?.name) || 'Nothing picked yet'} · ${draft.mode === 'pomodoro' ? `Pomodoro ${draft.focusMinutes}/${draft.breakMinutes}` : 'Open-ended focus'}`}</div>
+    <div className="meta">{active ? `${active.subject}${active.config ? ` · cycle ${active.cycle} of ${active.config.cycles}` : ''} · ${duration(t?.distraction ?? 0)} distracted` : `${(draft.nodeId && isSessionKind(graph.resolver.index.get(draft.nodeId)?.kind) && graph.resolver.index.get(draft.nodeId)?.name) || 'Nothing picked yet'} · ${draft.mode === 'pomodoro' ? `Pomodoro ${draft.focusMinutes}/${draft.breakMinutes}` : 'Open-ended focus'}`}</div>
     <div className="buttons">
       {active ? <>
         <button className="primary" onClick={() => changeState(state === 'FOCUSING' ? 'DISTRACTED' : 'FOCUSING', state === 'SCHEDULED_BREAK' ? 'BREAK_SKIPPED' : undefined)}>{state === 'FOCUSING' ? 'Pause' : state === 'SCHEDULED_BREAK' ? 'Skip break' : 'Resume'}</button>

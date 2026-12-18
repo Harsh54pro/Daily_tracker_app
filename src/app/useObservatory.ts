@@ -8,7 +8,7 @@ import {applyRows, emptySyncState, markSeen, pendingRows, prefsChanged, type Syn
 import {cloudConfigured, currentUser, onAuthChange, pull, push, sendLink, signOut, arrivedFromLink, linkError, type CloudUser} from '../lib/cloud'
 import {errorText} from '../lib/errors'
 import {readLocal, writeLocal} from '../lib/db'
-import {createNode, mergeNodeLists, resolveSnapshot, resolver, type GraphNode, type NodeKind} from '../lib/graph'
+import {canonical, createNode, isSessionKind, mergeNodeLists, resolveSnapshot, resolver, type GraphNode, type NodeKind} from '../lib/graph'
 import {chooseFolder, folderStatus, forgetFolder, resumeFolder, writeToFolder, type AutoBackupStatus} from '../lib/autoBackup'
 import {palette, type AppState, type CloudStatus, type FocusDraft, type ImportData, type Modal, type Page} from './context'
 
@@ -272,7 +272,8 @@ export function useObservatory() {
     if (active) { go('Focus'); return }
     const d = {...draft, ...override}
     if (Object.keys(override).length) setDraftState(d)
-    if (!d.nodeId) { go('Focus'); notify('Pick what you’re working on, then start.'); return }
+    // Sessions belong to a topic or a project; a whole field or subject is never something you study at once.
+    if (!d.nodeId || !isSessionKind(canonical(d.nodeId, graphResolver.index)?.kind)) { go('Focus'); notify('Pick the topic or project you’re working on, then start.'); return }
     // Plain-text snapshot of the path at this moment; later edits to the graph never change it.
     const snap = resolveSnapshot(d.nodeId, d.aimId, d.tagIds, graphResolver.index)
     const intention = d.intention.trim().slice(0, 200)

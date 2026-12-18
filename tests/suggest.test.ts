@@ -6,7 +6,7 @@ import type {Session} from '../src/lib/engine'
 const H = 3600000, D = 24 * H
 // 2026-12-15 10:00 IST (a Tuesday)
 const NOW = Date.parse('2026-12-15T10:00:00+05:30')
-const node = (id: string, name: string, kind: GraphNode['kind'] = 'subject', createdAt = 0): GraphNode => ({id, name, kind, status: 'active', createdAt, updatedAt: createdAt})
+const node = (id: string, name: string, kind: GraphNode['kind'] = 'topic', createdAt = 0): GraphNode => ({id, name, kind, status: 'active', createdAt, updatedAt: createdAt})
 const nodes = [node('a', 'Alpha'), node('b', 'Beta'), node('c', 'Gamma'), node('aim1', 'CFA L1', 'aim'), node('aim2', 'Mid Sems', 'aim'), node('t', 'python', 'tag')]
 const at = (id: string, nodeId: string, ms: number, extra: Partial<Session> = {}): Session => ({
   id, date: new Date(ms + 5.5 * H).toISOString().slice(0, 10), subject: nodes.find(n => n.id === nodeId)!.name, project: '', aim: '', method: 'Open-ended focus',
@@ -52,9 +52,14 @@ describe('suggestions', () => {
     const s = suggest([legacy], nodes, NOW)
     expect(s[0]).toMatchObject({nodeId: 'a', aimId: 'aim1'})
   })
-  it('cold start: newest nodes first', () => {
-    const fresh = [node('x', 'Xylophone', 'topic', 5), node('y', 'Yoga', 'subject', 9), node('z', 'Zed', 'aim', 10)]
-    expect(suggest([], fresh, NOW).map(s => s.nodeId)).toEqual(['y', 'x'])
+  it('cold start: newest topics and projects first', () => {
+    const fresh = [node('x', 'Xylophone', 'topic', 5), node('p', 'Pong bot', 'project', 7), node('y', 'Yoga', 'subject', 9), node('z', 'Zed', 'aim', 10)]
+    expect(suggest([], fresh, NOW).map(s => s.nodeId)).toEqual(['p', 'x'])
+  })
+  it('never suggests a field or subject, even with sessions recorded on it', () => {
+    const areas = [node('f', 'Data Science', 'field'), node('s', 'Machine learning', 'subject'), node('t1', 'Ridge', 'topic')]
+    const sessions = [{...at('1', 'a', NOW - H), nodeId: 's', subject: 'Machine learning'}, {...at('2', 'a', NOW - 2 * H), nodeId: 'f', subject: 'Data Science'}]
+    expect(suggest(sessions, areas, NOW).map(s => s.nodeId)).toEqual(['t1'])
   })
   it('orders aims by last use and finds tags used with a node', () => {
     const sessions = [at('1', 'a', NOW - 3 * D, {aimId: 'aim1'}), at('2', 'a', NOW - D, {aimId: 'aim2', tagIds: ['t']})]

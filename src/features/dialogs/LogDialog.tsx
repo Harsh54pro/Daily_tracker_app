@@ -6,16 +6,16 @@ import {useApp} from '../../app/context'
 import {Field, ReasonChips} from '../../components/ui'
 import {ChipPicker, NodePath, NodePicker} from '../../components/NodePicker'
 import {useSuggestions} from '../../app/useSuggestions'
-import {resolveSnapshot} from '../../lib/graph'
+import {canonical, isSessionKind, resolveSnapshot} from '../../lib/graph'
 
 /** Manual study log, secondary activity log, or new dated goal. */
 export function LogDialog({modal}: {modal: 'manual' | 'activity' | 'goal'}) {
   const {store, update, now, today, active, subjects, projects, aims, draft, error, setError, setModal, notify, graph} = useApp()
   const {top, forNode, aims: aimList} = useSuggestions()
-  const [nodeId, setNodeId] = useState(draft.nodeId)
+  const [nodeId, setNodeId] = useState(isSessionKind(canonical(draft.nodeId, graph.resolver.index)?.kind) ? draft.nodeId : undefined)
   const [aimId, setAimId] = useState(draft.aimId)
   const [tagIds, setTagIds] = useState<string[]>([])
-  const [changingNode, setChangingNode] = useState(!draft.nodeId)
+  const [changingNode, setChangingNode] = useState(!nodeId)
   const threshold = store.preferences.lowProductivity.threshold
   const [productivity, setProductivity] = useState(100)
   const [reasons, setReasons] = useState<string[]>([])

@@ -2,7 +2,7 @@ import {describe, it, expect} from 'vitest'
 import {
   applyProposals, archiveNode, canonical, children, createNode, deleteNode, descendants, indexNodes, legacyIndex, mergeNodes,
   moveNode, normKey, pathOf, pathText, proposeFromHistory, renameNode, resolveSnapshot, resolver, rollup, searchNodes, sessionNode,
-  setKind, wouldCreateCycle, sameNameElsewhere, duplicateGroups, type GraphNode,
+  setKind, wouldCreateCycle, sameNameElsewhere, duplicateGroups, linkProject, unlinkProject, ancestorsOf, isSessionKind, validNode, type GraphNode,
 } from '../src/lib/graph'
 import type {Session} from '../src/lib/engine'
 
@@ -175,5 +175,60 @@ describe('same-name items elsewhere in the tree', () => {
     const use = rollup([session], merged)
     for (const id of ['pr2', 'tm', 'ml', 'ds']) expect(use.get(id)?.totalSessions).toBe(1)
     expect(use.get('pr1')).toBeUndefined()
+  })
+})
+
+describe('projects in several areas', () => {
+  // Data Science › Machine learning, Data Science › Statistics, Finance › Credit;  Loan model (project) in ML
+  const areas = (): GraphNode[] => [
+    node('ds', 'Data Science', 'field'), node('ml', 'Machine learning', 'subject', 'ds'), node('st', 'Statistics', 'subject', 'ds'),
+    node('fin', 'Finance', 'field'), node('cr', 'Credit', 'subject', 'fin'), node('loan', 'Loan model', 'project', 'ml'),
+  ]
+  const linked = () => linkProject(linkProject(areas(), 'loan', 'st', T + 1), 'loan', 'cr', T + 2)
+
+  it('only topics and projects can hold a session', () => {
+    expect(['field', 'subject', 'topic', 'project', 'aim', 'tag'].filter(k => isSessionKind(k as GraphNode['kind']))).toEqual(['topic', 'project'])
+  })
+  it('links a project to more areas and lists it in each', () => {
+    const nodes = linked(), p = indexNodes(nodes).get('loan')!
+    expect([p.parentId, p.alsoIn]).toEqual(['ml', ['st', 'cr']])
+    for (const area of ['ml', 'st', 'cr']) expect(children(area, nodes).map(n => n.id)).toContain('loan')
+    expect(validNode(p)).toBe(true)
+    expect(linkProject(nodes, 'loan', 'st')).toBe(nodes)
+  })
+  it('counts project time fully in every area, and a shared field once', () => {
+    const nodes = linked()
+    const use = rollup([rec('s1', {nodeId: 'loan'})], nodes)
+    for (const id of ['loan', 'ml', 'st', 'cr', 'fin']) expect(use.get(id)?.total).toBe(3000)
+    expect(use.get('ds')).toMatchObject({total: 3000, totalSessions: 1})
+    expect(ancestorsOf('loan', indexNodes(nodes)).map(n => n.id).sort()).toEqual(['cr', 'ds', 'fin', 'loan', 'ml', 'st'])
+  })
+  it('unlinks; removing the main area hands over to the next one', () => {
+    const nodes = unlinkProject(linked(), 'loan', 'ml', T + 3), p = indexNodes(nodes).get('loan')!
+    expect([p.parentId, p.alsoIn]).toEqual(['st', ['cr']])
+    const last = unlinkProject(unlinkProject(nodes, 'loan', 'cr'), 'loan', 'st'), q = indexNodes(last).get('loan')!
+    expect([q.parentId, q.alsoIn]).toEqual([undefined, undefined])
+  })
+  it('keeps links right through merges, deletes and kind changes', () => {
+    const merged = mergeNodes(linked(), 'st', 'ml', T + 4)
+    expect(indexNodes(merged).get('loan')!.alsoIn).toEqual(['cr'])
+    const deleted = deleteNode(linked(), 'cr', false, T + 5)
+    expect(indexNodes(deleted).get('loan')!.alsoIn).toEqual(['st'])
+    expect(indexNodes(setKind(linked(), 'loan', 'topic', T + 6)).get('loan')!.alsoIn).toBeUndefined()
+  })
+  it('refuses to link a project into something inside it', () => {
+    const nodes = [...areas(), node('eda', 'EDA', 'topic', 'loan')]
+    expect(() => linkProject(nodes, 'loan', 'eda')).toThrow(/inside/)
+    expect(() => linkProject(nodes, 'ml', 'st')).toThrow(/Only projects/)
+  })
+})
+
+describe('topics always sit inside something', () => {
+  it('refuses a top-level topic when creating, moving or changing type', () => {
+    expect(() => createNode(base(), {name: 'Ridge', kind: 'topic'})).toThrow(/Choose where it belongs/)
+    expect(createNode(base(), {name: 'Ridge', kind: 'topic', parentId: 'eq'}).node.parentId).toBe('eq')
+    expect(createNode(base(), {name: 'Pong bot', kind: 'project'}).created).toBe(true)
+    expect(() => moveNode(base(), 'dcf', undefined)).toThrow(/Choose where it belongs/)
+    expect(() => setKind(base(), 'fin', 'topic')).toThrow(/Choose where it belongs/)
   })
 })

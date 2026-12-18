@@ -33,7 +33,7 @@ When no session is running, Focus and Today show suggested topics, each with a r
 
 ## Picking what you work on
 
-**What are you working on?** shows up to five suggestions, a search box, and **Browse all** to drill down through Field › Subject › Topic. Typing a name that doesn't exist offers **Create**, where you choose its type and where it sits. Start stays disabled until something is picked.
+**What are you working on?** shows up to five suggestions, a search box, and **Browse all** to drill down through Field › Subject › Topic. You always pick a **topic** or a **project**: you study one topic or work on one project at a time, so fields and subjects only open like folders. Typing a name that doesn't exist offers **Create** (a topic needs a place in the tree; a project may stand alone). Start stays disabled until a topic or project is picked.
 
 While a session runs, **Session details** shows what you're on and lets you write **Notes** and **Next time, start with…**. That next step is shown the next time you pick the same topic. Both can be edited later from the session in History, where **Move** also re-files a single session under another item.
 
