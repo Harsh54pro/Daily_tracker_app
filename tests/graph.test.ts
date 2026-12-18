@@ -2,7 +2,7 @@ import {describe, it, expect} from 'vitest'
 import {
   applyProposals, archiveNode, canonical, children, createNode, deleteNode, descendants, indexNodes, legacyIndex, mergeNodes,
   moveNode, normKey, pathOf, pathText, proposeFromHistory, renameNode, resolveSnapshot, resolver, rollup, searchNodes, sessionNode,
-  setKind, wouldCreateCycle, type GraphNode,
+  setKind, wouldCreateCycle, sameNameElsewhere, duplicateGroups, type GraphNode,
 } from '../src/lib/graph'
 import type {Session} from '../src/lib/engine'
 
@@ -147,5 +147,33 @@ describe('search', () => {
     expect(searchNodes('finance', base()).map(h => h.node.id)[0]).toBe('fin')
     expect(searchNodes('cfa', base())).toEqual([])
     expect(searchNodes('cfa', base(), ['aim'])[0].node.id).toBe('cfa')
+  })
+})
+
+describe('same-name items elsewhere in the tree', () => {
+  const t = 1000
+  const ds = {id: 'ds', name: 'Data Science', kind: 'field' as const, status: 'active' as const, createdAt: t, updatedAt: t}
+  const ml = {id: 'ml', name: 'Machine learning', kind: 'subject' as const, parentId: 'ds', status: 'active' as const, createdAt: t, updatedAt: t}
+  const tm = {id: 'tm', name: 'Training Model', kind: 'topic' as const, parentId: 'ml', status: 'active' as const, createdAt: t, updatedAt: t}
+  const loose = {id: 'pr1', name: 'Polynomial regression', kind: 'topic' as const, parentId: 'ds', status: 'active' as const, createdAt: t, updatedAt: t}
+  const nodes = [ds, ml, tm, loose]
+
+  it('finds an item with the same name under another parent, ignoring case and plural', () => {
+    expect(sameNameElsewhere(nodes, 'Polynomial Regression', 'topic', 'tm').map(n => n.id)).toEqual(['pr1'])
+    expect(sameNameElsewhere(nodes, 'polynomial regressions', 'subject', 'tm').map(n => n.id)).toEqual(['pr1'])
+    expect(sameNameElsewhere(nodes, 'Polynomial regression', 'topic', 'ds')).toEqual([])
+    expect(sameNameElsewhere(nodes, 'Polynomial regression', 'aim')).toEqual([])
+    expect(sameNameElsewhere(nodes, 'Ridge', 'topic', 'tm')).toEqual([])
+  })
+
+  it('groups duplicates, and merging one into the other moves its hours up the new path', () => {
+    const second = createNode(nodes, {name: 'Polynomial Regression', kind: 'topic', parentId: 'tm', id: 'pr2'}, t).nodes
+    expect(duplicateGroups(second).map(g => g.map(n => n.id).sort())).toEqual([['pr1', 'pr2']])
+    const merged = mergeNodes(second, 'pr1', 'pr2', t + 1)
+    expect(duplicateGroups(merged)).toEqual([])
+    const session = rec('s1', {nodeId: 'pr1', subject: 'Data Science'})
+    const use = rollup([session], merged)
+    for (const id of ['pr2', 'tm', 'ml', 'ds']) expect(use.get(id)?.totalSessions).toBe(1)
+    expect(use.get('pr1')).toBeUndefined()
   })
 })

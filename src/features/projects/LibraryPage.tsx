@@ -2,9 +2,9 @@ import {useMemo, useState, type ReactNode} from 'react'
 import {Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, FolderInput, GitMerge, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2, X} from 'lucide-react'
 import {useApp} from '../../app/context'
 import {Empty, Panel} from '../../components/ui'
-import {NodePath} from '../../components/NodePicker'
+import {NodePath, SameNameChoice} from '../../components/NodePicker'
 import {
-  applyProposals, archiveNode, createNode, deleteNode, isTreeKind, kindLabel, mergeNodes, moveNode, proposeFromHistory,
+  applyProposals, archiveNode, createNode, deleteNode, duplicateGroups, isTreeKind, kindLabel, mergeNodes, moveNode, pathOf, pathText, proposeFromHistory, sameNameElsewhere,
   renameNode, restoreNode, rollup, searchNodes, setKind, treeKinds, type GraphNode, type NodeKind, type Proposal, type Usage,
 } from '../../lib/graph'
 
@@ -59,6 +59,7 @@ export function LibraryPage() {
     </Panel> : <>
       <Panel title="Fields, subjects and topics" meta={<span className="badge">{nodes.filter(n => isTreeKind(n.kind) && visible(n)).length}</span>}>
         <p className="subtle library-hint">Hours include everything inside. Older sessions count by matching their subject name. Tick items to move several at once.</p>
+        <DuplicateNotice usage={usage}/>
         <ul className="tree">
           {kidsOf(undefined).map(n => <Branch key={n.id} node={n} depth={0} usage={usage} kidsOf={kidsOf} open={open} setOpen={id => setOpen(s => toggle(s, id))} selected={selected} onSelect={id => setSelected(s => toggle(s, id))}/>)}
         </ul>
@@ -155,16 +156,51 @@ function NodeRow({node, usage, depth, toggle, path, selected, onSelect}: {
 
 /** Create a node at the top level or inside `parent`. */
 function AddInline({parent, onDone}: {parent?: GraphNode; onDone: () => void}) {
-  const {graph} = useApp()
+  const {store, graph} = useApp()
   const [name, setName] = useState('')
   const [kind, setKind] = useState<NodeKind>(!parent ? 'field' : parent.kind === 'field' ? 'subject' : 'topic')
+  const [clash, setClash] = useState<GraphNode[]>([])
   const kinds: readonly NodeKind[] = parent ? treeKinds : [...treeKinds, 'aim', 'tag']
-  return <form className="row-form column add-inline" onSubmit={e => { e.preventDefault(); if (graph.add({name, kind, parentId: parent?.id})) { setName(''); onDone() } }}>
+  const add = (anyway = false) => {
+    const others = anyway ? [] : sameNameElsewhere(store.nodes, name, kind, parent?.id)
+    if (others.length) { setClash(others); return }
+    if (graph.add({name, kind, parentId: parent?.id})) { setName(''); onDone() }
+  }
+  if (clash.length) return <div className="row-form column add-inline">
+    <SameNameChoice name={name} matches={clash} parentId={parent?.id} onChosen={onDone} onCreateAnyway={() => { setClash([]); add(true) }} onBack={() => setClash([])}/>
+  </div>
+  return <form className="row-form column add-inline" onSubmit={e => { e.preventDefault(); add() }}>
     <p className="subtle">{parent ? <>New inside <NodePath id={parent.id}/></> : 'New item'}</p>
     <div className="kind-chips" role="radiogroup" aria-label="Type">{kinds.map(k => <button type="button" key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'chosen' : ''} onClick={() => setKind(k)}>{kindLabel[k]}</button>)}</div>
     <div className="row-inline"><input autoFocus aria-label="Name" placeholder={kind === 'field' ? 'e.g. Finance' : kind === 'subject' ? 'e.g. Fixed Income' : kind === 'topic' ? 'e.g. Duration and convexity' : kind === 'aim' ? 'e.g. CFA Level 2' : kind === 'tag' ? 'e.g. revision' : 'e.g. Mini vLLM'} value={name} maxLength={80} onChange={e => setName(e.target.value)}/>
       <button className="button primary" disabled={!name.trim()}><Plus size={15}/>Add</button><button type="button" className="button" onClick={onDone}>Cancel</button></div>
   </form>
+}
+
+const DISMISSED = 'library-dismissed-duplicates'
+
+/** Items that share a name split their hours. Offer to merge each group into the one you pick; the others keep pointing at it. */
+function DuplicateNotice({usage}: {usage: Map<string, Usage>}) {
+  const {store, graph} = useApp()
+  const index = graph.resolver.index
+  const [dismissed, setDismissed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(DISMISSED) ?? '[]') as string[] } catch { return [] } })
+  const groups = useMemo(() => duplicateGroups(store.nodes), [store.nodes])
+    .map(g => ({key: g.map(n => n.id).sort().join('+'), nodes: [...g].sort((a, b) => pathOf(b.id, index).length - pathOf(a.id, index).length)}))
+    .filter(g => !dismissed.includes(g.key))
+  if (!groups.length) return null
+  const dismiss = (key: string) => { const next = [...dismissed, key]; setDismissed(next); localStorage.setItem(DISMISSED, JSON.stringify(next)) }
+  const keep = (group: GraphNode[], target: GraphNode) =>
+    graph.edit(ns => group.filter(n => n.id !== target.id).reduce((acc, n) => mergeNodes(acc, n.id, target.id), ns), `Merged into ${pathText(target.id, index)}. Its hours now count there.`)
+  return <div className="dup-notice" role="region" aria-label="Possible duplicates">
+    {groups.map(({key, nodes}) => <div key={key} className="dup-group">
+      <p><strong>“{nodes[0].name}” appears {nodes.length} times</strong>, so its hours are split. Keep one; the others merge into it with their sessions.</p>
+      <ul>{nodes.map(n => <li key={n.id}>
+        <span className="node-line"><span className={`kind-dot ${n.kind}`} aria-hidden="true"/><NodePath id={n.id}/><small>{hrs(usage.get(n.id)?.own)} · {usage.get(n.id)?.sessions ?? 0} session{usage.get(n.id)?.sessions === 1 ? '' : 's'}</small></span>
+        <button className="button" onClick={() => keep(nodes, n)}>Keep this one</button>
+      </li>)}</ul>
+      <button className="text-button" onClick={() => dismiss(key)}>They’re different, leave them</button>
+    </div>)}
+  </div>
 }
 
 /** Move several selected tree nodes under one parent. */

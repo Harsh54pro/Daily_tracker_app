@@ -109,6 +109,27 @@ export function findDuplicate(nodes: GraphNode[], name: string, kind: NodeKind, 
     : n.kind === kind))
 }
 
+/**
+ * Active tree items with the same name (ignoring case, punctuation and a plural "s") somewhere else in the tree.
+ * Creating one more would split sessions between two items, so the UI offers to move or reuse these first.
+ */
+export function sameNameElsewhere(nodes: GraphNode[], name: string, kind: NodeKind, parentId?: string): GraphNode[] {
+  const k = normKey(name)
+  if (!k || !isTreeKind(kind)) return []
+  return nodes.filter(n => isTreeKind(n.kind) && !n.mergedInto && n.status === 'active' && normKey(n.name) === k
+    && !((n.parentId ?? undefined) === (parentId ?? undefined) && same(n.name, name)))
+}
+
+/** Groups of two or more active tree items that share a name: likely duplicates whose hours are split. */
+export function duplicateGroups(nodes: GraphNode[]): GraphNode[][] {
+  const groups = new Map<string, GraphNode[]>()
+  for (const n of nodes) if (isTreeKind(n.kind) && !n.mergedInto && n.status === 'active') {
+    const k = normKey(n.name)
+    if (k) groups.set(k, [...(groups.get(k) ?? []), n])
+  }
+  return [...groups.values()].filter(g => g.length > 1)
+}
+
 function checkParent(parentId: string | undefined, index: NodeIndex) {
   if (!parentId) return
   const p = canonical(parentId, index)

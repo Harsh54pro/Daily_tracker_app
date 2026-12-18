@@ -1,7 +1,7 @@
 import {useId, useMemo, useRef, useState, type KeyboardEvent} from 'react'
 import {ChevronRight, CornerDownLeft, Plus, Search, X} from 'lucide-react'
 import {useApp} from '../app/context'
-import {children, kindLabel, pathOf, pathText, searchNodes, treeKinds, type GraphNode, type NodeKind, type TreeKind} from '../lib/graph'
+import {children, kindLabel, moveNode, pathOf, pathText, sameNameElsewhere, searchNodes, treeKinds, type GraphNode, type NodeKind, type TreeKind} from '../lib/graph'
 import type {Suggestion} from '../lib/suggest'
 
 /** Breadcrumb for a node: Finance › Equity › DCF. */
@@ -102,8 +102,14 @@ function CreateNode({draft, onCancel, onCreated}: {draft: {name: string; kind: T
   const [kind, setKind] = useState<TreeKind>(draft.kind)
   const [parentId, setParentId] = useState(draft.parentId)
   const [findParent, setFindParent] = useState('')
+  const [clash, setClash] = useState<GraphNode[]>([])
   const parentHits = searchNodes(findParent, store.nodes, treeKinds, 5, graph.resolver.index)
-  const create = () => { const n = graph.add({name, kind, parentId}); if (n) onCreated(n.id) }
+  const create = (anyway = false) => {
+    const others = anyway ? [] : sameNameElsewhere(store.nodes, name, kind, parentId)
+    if (others.length) { setClash(others); return }
+    const n = graph.add({name, kind, parentId}); if (n) onCreated(n.id)
+  }
+  if (clash.length) return <SameNameChoice name={name} matches={clash} parentId={parentId} canUse onChosen={onCreated} onCreateAnyway={() => { setClash([]); create(true) }} onBack={() => setClash([])}/>
   return <div className="create-node" role="group" aria-label="Create a new item">
     <label className="field"><span>Name</span><input autoFocus value={name} maxLength={80} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); create() } }}/></label>
     <div className="field"><span>It is a…</span>
@@ -116,7 +122,31 @@ function CreateNode({draft, onCancel, onCreated}: {draft: {name: string; kind: T
       <div className="search-box"><Search size={14}/><input aria-label="Find a parent" placeholder="Put it inside… (search)" value={findParent} onChange={e => setFindParent(e.target.value)}/></div>
       {parentHits.length > 0 && <div className="parent-hits">{parentHits.map(h => <button type="button" key={h.node.id} onClick={() => { setParentId(h.node.id); setFindParent('') }}>{h.path}</button>)}</div>}
     </div>
-    <div className="create-actions"><button type="button" className="button" onClick={onCancel}>Back</button><button type="button" className="button primary" onClick={create} disabled={!name.trim()}><Plus size={15}/>Create and select</button></div>
+    <div className="create-actions"><button type="button" className="button" onClick={onCancel}>Back</button><button type="button" className="button primary" onClick={() => create()} disabled={!name.trim()}><Plus size={15}/>Create and select</button></div>
+  </div>
+}
+
+/**
+ * Shown instead of creating a second item with a name that already exists elsewhere in the tree.
+ * Moving the existing one keeps all its sessions together; a separate copy is still allowed (e.g. "Introduction" in two subjects).
+ */
+export function SameNameChoice({name, matches, parentId, canUse, onChosen, onCreateAnyway, onBack}: {
+  name: string; matches: GraphNode[]; parentId?: string; canUse?: boolean
+  onChosen: (id: string) => void; onCreateAnyway: () => void; onBack: () => void
+}) {
+  const {graph} = useApp()
+  const index = graph.resolver.index
+  const where = parentId ? pathText(parentId, index) : 'the top level'
+  return <div className="same-name" role="alertdialog" aria-labelledby="same-name-title">
+    <p id="same-name-title"><strong>“{name.trim()}” already exists.</strong> A second one would split its hours. Use the existing one instead?</p>
+    <ul>{matches.map(m => <li key={m.id}>
+      <span className="node-line"><span className={`kind-dot ${m.kind}`} aria-hidden="true"/><NodePath id={m.id}/></span>
+      <span className="same-name-actions">
+        <button type="button" className="button primary" onClick={() => { if (graph.edit(ns => moveNode(ns, m.id, parentId), `Moved “${m.name}” into ${where}`)) onChosen(m.id) }}>Move it into {parentId ? index.get(parentId)?.name : 'the top level'}</button>
+        {canUse && <button type="button" className="button" onClick={() => onChosen(m.id)}>Use it where it is</button>}
+      </span>
+    </li>)}</ul>
+    <div className="create-actions"><button type="button" className="button transparent" onClick={onBack}>Back</button><button type="button" className="button" onClick={onCreateAnyway}>Create a separate one</button></div>
   </div>
 }
 
