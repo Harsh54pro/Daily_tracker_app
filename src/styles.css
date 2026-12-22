@@ -390,3 +390,8 @@ input:focus,select:focus,textarea:focus{border-color:#9bb28e;box-shadow:0 0 0 3p
   .tree-line{gap:7px}
   .twisty{width:26px}
 }
+
+/* Native controls (checkboxes, dropdown menus, scrollbars) follow the theme instead of staying white in dark mode. */
+:root{color-scheme:light}
+[data-theme=dark]{color-scheme:dark}
+input[type=checkbox],input[type=radio]{accent-color:var(--green)}

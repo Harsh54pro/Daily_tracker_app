@@ -1,49 +1,103 @@
 # Study Observatory
 
-**[Open the app](https://harsh54pro.github.io/Daily_tracker_app/)** · **[User guide (wiki)](https://github.com/Harsh54pro/Daily_tracker_app/wiki)**
+**A calm study tracker that knows the difference between time spent and time focused.**
 
-A personal, local-first study and productivity tracker: an event-based focus timer, distraction and low-productivity tracking, plans, weekly reviews, goals and analytics. Built with React, strict TypeScript and Vite. Data is stored in the browser (IndexedDB) and, if you sign in, synced between your devices through Supabase.
+**[Open the app](https://harsh54pro.github.io/Daily_tracker_app/)** · **[User guide](https://github.com/Harsh54pro/Daily_tracker_app/wiki)** · Works on phone and computer · Free, no ads
 
-## Run it
+![Today: what you've focused on, today's plan and what to study next](docs/screenshots/today.png)
 
-```powershell
-npm run dev            # http://127.0.0.1:5173
-npm test               # unit tests (timer, analytics, backups, planning)
-npm run test:e2e       # browser check; start the dev server first, needs Chrome
-npm run build          # type-check and build into dist/
-npx vite preview       # serve the production build
+## Why I built it
+
+An hour at the desk is rarely an hour of study: the phone lights up, a tab opens, a "quick break" grows. I wanted a tracker that is honest about that, showing how much time was really focused, what pulled me away, and where the hours go across everything I'm learning. So I built one for my own preparation.
+
+---
+
+## A timer that notices when you drift
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/timer-focusing.png" alt="Timer while focusing, in green"></td>
+<td width="50%"><img src="docs/screenshots/timer-distracted.png" alt="Timer during a distraction, in amber, asking what pulled you away"></td>
+</tr>
+<tr>
+<td align="center"><b>Focusing.</b> The clock counts only focused time.</td>
+<td align="center"><b>Distracted.</b> One tap, the countdown freezes, and you can note why.</td>
+</tr>
+</table>
+
+Most timers only know "running" and "paused". This one knows **focus**, **distraction** and **planned break**. When your attention slips, tap *Pause focus*: the clock stops, the screen turns amber, and you can tap what pulled you away. Tap *Resume* and you're back.
+
+Every session becomes a timeline with a **focus productivity** score: the share of it you were actually focused. Planned Pomodoro breaks are kept separate, so resting on schedule never counts against you. Sessions below 75% ask for a short reason, and Today shows which reasons come up most.
+
+![A finished session: its timeline of focus, distraction and breaks, and its productivity score](docs/screenshots/session-detail.png)
+
+Refresh the page, close the laptop or lose your connection: the timer picks up exactly where it was. In Chrome or Edge on a computer it can pop out into a small always-on-top window, and `Space` pauses or resumes it.
+
+---
+
+## A library that mirrors how you learn
+
+![The Library: fields, subjects and topics, each with the hours spent inside it](docs/screenshots/library.png)
+
+Everything you study lives in one tree: **field › subject › topic**, for example *Artificial Intelligence › Machine Learning › Polynomial Regression*. Time on a topic also counts toward its subject and field, so you see at a glance where your effort goes.
+
+A few rules keep the numbers honest:
+
+- **You always time something specific.** You start a session on a topic or a project, never on "Machine Learning" as a whole.
+- **Projects can span several areas.** A *Loan Default Prediction* project can belong to Machine Learning, Statistics and Finance at once, and its hours count fully in each.
+- **No accidental duplicates.** If you create "Polynomial regression" when it already exists under another subject, the app asks whether you meant that one, and it can merge copies that slipped through.
+- **Aims and tags** record *why* you studied (an exam, an interview) and *how* (revision, practice problems).
+
+Already have a history of sessions? *Build from my history* turns it into a ready-made library in one step.
+
+---
+
+## Plans, goals and an honest look back
+
+![Goals: progress toward each goal and the daily pace needed to finish on time](docs/screenshots/goals.png)
+
+- **Today** shows hours focused, your productivity, your week and your streak, plus *Quick start* buttons that suggest what to pick up next.
+- **Day plans** set how long you mean to spend on each subject, and track it as you go.
+- **Goals** such as *120 hours for CFA Level 1 by February* show the daily pace you need, and warn you when you fall behind.
+- **Weekly review** gives you a quiet place each week to write down what worked and what to change.
+
+![Analytics: daily focused and total hours with a 7-day average](docs/screenshots/analytics.png)
+
+**Analytics** turns it all into trends: focused versus total hours each day, a 7-day moving average, and breakdowns by subject. Averages count every calendar day, including the days you didn't study, so the numbers never flatter you.
+
+---
+
+## On your phone, offline, and in sync
+
+<p align="center">
+<img src="docs/screenshots/mobile-today.png" width="30%" alt="Today on a phone">
+&nbsp;
+<img src="docs/screenshots/mobile-focus.png" width="30%" alt="The focus timer on a phone">
+&nbsp;
+<img src="docs/screenshots/mobile-library-dark.png" width="30%" alt="The Library on a phone, in dark mode">
+</p>
+
+- **Install it** on your phone or computer like a normal app. It works with no connection at all.
+- **Sync between devices** by signing in with your email. Finish a session on your laptop and it shows up on your phone a few seconds later.
+- **Your data stays yours.** It's saved on your device first; sync is optional and private to your account. No ads, no tracking, and you can export or back up everything.
+- **Light and dark themes**, keyboard shortcuts, and calm animations that switch off if your device asks for reduced motion.
+
+---
+
+## Under the hood
+
+Built with **React 19**, **strict TypeScript** and **Vite**, with **Supabase** for sign-in and sync. Engineering highlights:
+
+- **Event-based timer.** A session is a list of timestamped state changes, not a ticking counter, so it survives refreshes, sleep and closed tabs, and every past session can be replayed exactly.
+- **Offline-first sync.** Changes are saved locally, then synced record by record. The newer edit wins, deletions are remembered on every device, and row-level security limits each account to its own rows.
+- **Knowledge graph.** Hours roll up through a tree with multi-parent projects, cycle checks, name-variant detection and safe merges.
+- **Tested and deployed automatically.** On every push, GitHub Actions type-checks the code, runs over 100 unit tests and publishes the site to GitHub Pages. A separate browser test walks through the main flows end to end.
+
+Want to run it yourself? See **[For Developers](https://github.com/Harsh54pro/Daily_tracker_app/wiki/For-Developers)** in the wiki, or start with:
+
+```sh
+npm install
+npm run dev
 ```
 
-To open it on a phone on the same Wi-Fi: `npx vite --host 0.0.0.0`, then visit `http://<this PC's IP>:5173`.
-
-The Excel history import only works from the dev server on the computer that has `study tracker.xlsx`: run `python scripts/inspect_workbook.py`, then use **Review history** on Today. The workbook and the generated `private/workbook.json` are never committed or bundled.
-
-## Cloud sync
-
-Sign in with your email under **Settings → Cloud sync** on each device. Sessions, goals, plans, weekly reviews, deletions and settings (except light/dark theme) then sync through Supabase: a few seconds after each change, every minute while open, and when the connection returns. The running timer stays on the device that started it. Records keep working offline and sync later.
-
-Sign-in uses an emailed link; open it on the same device and browser that asked for it (on iPhone, the home-screen app and Safari keep separate sign-ins). Free Supabase email allows only a few sign-in emails per hour.
-
-Setup (once): run `supabase/migrations/*.sql` in the Supabase SQL editor, add the app URL to Authentication → URL Configuration, then set the public project URL and anon key as repository **variables** `SUPABASE_URL` and `SUPABASE_ANON_KEY` (and in `.env.local` as `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` for local development). Row Level Security limits every account to its own rows. Never put the service-role key in the app.
-
-## Moving data without an account
-
-Without cloud sync each browser keeps its own copy. To move records:
-
-1. On the device that has the new records, open **Settings → Backups** and choose **Send to another device** (phone share sheet) or **Download backup**.
-2. On the other device, choose **Merge a backup from another device**.
-
-Merging is safe to repeat: records are combined by ID, the more recently edited copy wins, deletions are remembered on both sides, and the running timer is never touched. On desktop Chrome or Edge you can also pick an **automatic backup folder** (for example a Google Drive or OneDrive folder) that is written a few seconds after every change.
-
-## Mini timer
-
-On desktop Chrome or Edge, **Pop out mini timer** (Focus page or the top bar) opens a small always-on-top window with Pause / Resume / Finish. Shortcuts: `Space` pause or resume, `Shift+F` finish, `Esc` close a dialog.
-
-## Project layout
-
-- `src/lib/` pure logic: `engine.ts` (timer and calendar), `insights.ts` (low-productivity rules and patterns), `planning.ts` (plans, goals, weekly review), `backup.ts` (merge), `db.ts` (IndexedDB).
-- `src/app/` state (`useObservatory.ts`) and context.
-- `src/components/`, `src/features/<page>/` UI.
-- `tests/` unit tests with synthetic data only. `scripts/` workbook inspection and browser check.
-
-See `IMPLEMENTATION_PLAN.md` for architecture and remaining phases and `DATA_DICTIONARY.md` for the workbook mapping.
+The screenshots above use made-up demo data. `node scripts/readme-screenshots.mjs` regenerates them.
